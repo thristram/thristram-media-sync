@@ -10,7 +10,7 @@
 | 项目 | 约束与现状 |
 |---|---|
 | **Seattle (SEA)** | UGREEN DH4300 Plus，UGOS Pro，Linux `arm64` Docker Compose。通常持续在线，支持远程管理。首次 20 TB 全量扫描在 NAS 本地完成。 |
-| **Atlanta (ATL)** | TrueNAS SCALE 25.10.10 - Goldeye，Linux `amd64` Docker / Custom App。用户离开时通常关机；开机后扫描，离开前复核。（已从 TrueNAS CORE 升级为 Linux Docker 生态，与 Seattle 共用同一份多架构镜像。） |
+| **Atlanta (ATL)** | TrueNAS SCALE 25.10.10 - Goldeye，Linux `amd64` Docker / Custom App。硬件：AMD Ryzen 5 4600G（6C12T AVX2）、16 GB 内存、2.5GbE、4×12TB RAIDZ1 ZFS 池（`Atlanta`）+ 2×250GB WD_BLACK SN770 NVMe（`boot-pool` 与 L2ARC cache）。用户离开时通常关机；开机后扫描，离开前复核。（已从 TrueNAS CORE 升级为 Linux Docker 生态，与 Seattle 共用同一份多架构镜像。） |
 | **Mac 客户端** | 同一台 MacBook 在两地间移动，通过 Finder 挂载的 2.5GbE SMB 访问当前所在地的 NAS。定位为**自用非沙盒（Non-Sandboxed）SwiftUI 应用**，不上架 Mac App Store。 |
 | **中转存储** | 用户可选**任意文件夹**（Mac 内置盘目录、外接 1 TB SSD 子目录、或已挂载的局域网共享目录）。仅管理该目录下本应用创建的 `.mediasync/`，原有文件零改动。 |
 | **数据规模** | 两地动画库各约 20 TB，单集约 1 GB，伴随字幕（`.ass/.srt`）、封面（`.jpg/.png`）、元数据（`.nfo`）。路径示例：`/TV版/咒术回战/咒术回战 S1/咒术回战 （2024） S01E01.mkv`。 |

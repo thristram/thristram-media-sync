@@ -14,7 +14,7 @@
 | **A04** | SMB 危险字符诊断 | 创建含 `:`、`?`、`*`、尾部空格的文件（如 `K: Return/ep?.mkv`），Linux Agent 正常收录其原始路径，并在 `scan_issues` / `status` 中准确输出 SMB 兼容警告。 |
 | **A05** | 原子快照导出与校验 | `export` 生成的 SQLite 通过 `PRAGMA integrity_check`、`user_version = 1`、仅含 `meta` 与 `entries`（及 `by_content` 索引）；Zstd 单帧解压字节与原库一致；`latest.json` 最后原子发布。 |
 | **A06** | 扫盘中断续扫与只读保护 | 扫描途中发送 `SIGTERM`/强杀，重启后保留已完成文件的 `hash_cache`，不重算；媒体挂载只读时全程零写入错误。 |
-| **A07** | 双平台真实容器冒烟 | `linux/arm64` 镜像在 UGREEN DH4300 Plus（UGOS Pro）与 `linux/amd64` 镜像在 TrueNAS SCALE 25.10.10（Goldeye）上对小测试目录各跑通一次 `scan → status → export`，验证内存占用与权限配置。 |
+| **A07** | 双平台真实容器冒烟 | 在正式启动 20 TB `watch` 首扫前，先在两台 NAS（UGREEN `linux/arm64` 与 TrueNAS SCALE 25.10.10 `linux/amd64`）上用独立 `/tmp/ms-smoke` 与单季测试目录执行 `docker run --rm` 两次 `scan` + `status`（验证架构、只读权限、实际吞吐、二次 `hashed=0` 缓存命中、SMB 警告与快照导出），测完清理 `/tmp/ms-smoke`。 |
 
 ---
 

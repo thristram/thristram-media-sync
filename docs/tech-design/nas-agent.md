@@ -63,6 +63,13 @@ profiles:
 
 > 原则：Agent 不把 `mediaRoot` 的宿主机绝对路径写入导出快照，快照内只存相对 `mediaRoot` 的 UTF-8 路径。
 
+### 3.1 多 Profile 配置与映射
+只需运行**一个容器**即可同时管理多个独立媒体库（例如 Anime 与 Manga）：
+- 在 `docker-compose.yml` 中将每个媒体库根目录以只读 `:ro` 挂入容器内不同路径（如 `/media/anime`、`/media/manga`）；
+- 在 `config.yaml` 的 `profiles` 列表中分别登记对应条目：同一媒体库在两台 NAS 上**共享相同 `profileId`**，每台 NAS 各自使用独立的 **`rootId`**；
+- 不同 Profile 的 `mediaRoot` 禁止互相嵌套，`stateDir` 与 `exportDir` 必须位于所有 `mediaRoot` 之外；
+- `watch` 模式按目录分别触发局部重扫，`exportDir` 自动按 `/export/<profileId>/` 隔离输出；手动执行 `scan` / `verify` / `status` 时可通过 `--profile <profileId>` 单独操作某一库。
+
 ---
 
 ## 4. 本地状态库（`agent.db`）
@@ -146,7 +153,7 @@ services:
 ```
 
 - **Seattle（UGREEN DH4300 Plus / UGOS Pro）**：在 Docker 项目中直接粘贴 Compose，确认 `/export` 位于可通过 SMB 共享给 Mac 读取但**在媒体树之外**的目录。
-- **Atlanta（TrueNAS SCALE 25.10.10 - Goldeye）**：使用 Custom App / Docker Compose 部署，建议将 `/state` 与 `/export` 放在独立的持久化 dataset 上，`/media/anime` 设为 Read-Only Mount。
+- **Atlanta（TrueNAS SCALE 25.10.10 - Goldeye）**：TrueNAS 系统盘（`boot-pool`）禁止存放 Apps 数据，因此可将 Apps Pool 与持久化目录统一放在数据池（`Atlanta` 或把第二块 L2ARC NVMe 转为独立 `nvme` 池）。推荐结构：`apps`（Dataset）→ `apps/mediasync`（Dataset）→ `state/` 与 `export/`（普通 Folder），只对 `export/` 开启只读 SMB 共享；`/media/anime` 保持 Read-Only Mount（`:ro`）。Agent 按每 32 个文件批量提交一次 SQLite 事务，`/state` 放在 HDD 池上也不会明显争抢机械盘顺序读带宽。
 
 ### 7.3 未来 Phase 3 扩展点
 Agent 预留 `uploader` 接口：当 `cloudPolicy == "snapshot"` 且配置了 `cloudEndpoint` 与只读挂载的 `tokenFile` 时，在每次 `export` 完成后异步触发上传（失败仅记入 `pending_upload` 并返回退出码 `5` 或后台退避重试，不影响本地导出）。

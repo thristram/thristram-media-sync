@@ -8,8 +8,12 @@ agent/mediasync-agent
 config.yaml
 agent/config.yaml
 agent/deploy/*/config.yaml
-state/
-export/
+/state/
+/export/
+/agent/state/
+/agent/export/
+/agent/deploy/*/state/
+/agent/deploy/*/export/
 *.db
 *.db-wal
 *.db-shm

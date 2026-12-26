@@ -4,16 +4,20 @@ services:
     image: ghcr.io/<your-github-username>/mediasync-agent:latest
     container_name: mediasync-agent
     restart: unless-stopped
-    # 请按 TrueNAS SCALE 上可读媒体目录的 UID:GID 调整（如 568:568 apps 用户）
+    # 请按 TrueNAS SCALE 上可读媒体目录的 UID:GID 调整（默认 apps 用户为 568:568）
     user: "568:568"
     environment:
       - TZ=America/New_York
     volumes:
-      # 建议将 config.yaml 和 state 放在 NVMe dataset 上，避免与机械盘扫描抢 I/O
-      - /mnt/<nvme-pool>/apps/mediasync/config.yaml:/config/config.yaml:ro
-      - /mnt/<nvme-pool>/apps/mediasync/state:/state
-      # export 放在独立可 SMB 共享读取的 dataset 上（不要放进媒体目录里面）
-      - /mnt/<tank-pool>/mediasync-export:/export
-      # 媒体目录务必保持 :ro 只读挂载
-      - /mnt/<tank-pool>/Anime:/media/anime:ro
+      # TrueNAS 的 boot-pool 不能放 Apps 数据。推荐统一放在 apps/mediasync Dataset 下：
+      # 若将第二块 NVMe（原 L2ARC cache）转为独立 nvme 池，可把下方 /mnt/Atlanta/apps 换成 /mnt/nvme/apps
+      # 注意：启动前必须先创建好 config.yaml 文件，否则 Docker 会把它建成空目录
+      - /mnt/Atlanta/apps/mediasync/config.yaml:/config/config.yaml:ro
+      - /mnt/Atlanta/apps/mediasync/state:/state
+      # export 放在同一 Dataset 下的独立普通 Folder，仅对该目录开只读 SMB 共享供 Mac 读取
+      - /mnt/Atlanta/apps/mediasync/export:/export
+      # 媒体目录务必保持 :ro 只读挂载（示例为 Atlanta 现有 Movies 目录）
+      - /mnt/Atlanta/Movies:/media/anime:ro
+      # 如需同时扫描第二个 Profile（例如 Manga），取消注释并在 config.yaml 中添加对应条目：
+      # - /mnt/Atlanta/Manga:/media/manga:ro
     command: ["watch", "--config", "/config/config.yaml"]
