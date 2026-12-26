@@ -1,0 +1,18 @@
+deviceId: "REPLACE-WITH-UUIDGEN-SEA-DEVICE"
+stateDir: "/state"
+exportDir: "/export"
+workers: 1
+stabilityWaitSeconds: 10
+scheduleCron: "0 4 * * *"
+keepExports: 3
+
+profiles:
+  - profileId: "REPLACE-WITH-SHARED-ANIME-PROFILE-UUID"
+    name: "Anime"
+    side: "SEA"
+    rootId: "REPLACE-WITH-UUIDGEN-SEA-ANIME-ROOT"
+    mediaRoot: "/media/anime"
+    epoch: 1
+    ruleFile: ""
+    excludePatterns: []
+    cloudPolicy: "localOnly"

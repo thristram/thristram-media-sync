@@ -1,0 +1,19 @@
+services:
+  mediasync-agent:
+    # 替换为你的 GitHub 用户名（必须全小写）
+    image: ghcr.io/<your-github-username>/mediasync-agent:latest
+    container_name: mediasync-agent
+    restart: unless-stopped
+    # 请按 TrueNAS SCALE 上可读媒体目录的 UID:GID 调整（如 568:568 apps 用户）
+    user: "568:568"
+    environment:
+      - TZ=America/New_York
+    volumes:
+      # 建议将 config.yaml 和 state 放在 NVMe dataset 上，避免与机械盘扫描抢 I/O
+      - /mnt/<nvme-pool>/apps/mediasync/config.yaml:/config/config.yaml:ro
+      - /mnt/<nvme-pool>/apps/mediasync/state:/state
+      # export 放在独立可 SMB 共享读取的 dataset 上（不要放进媒体目录里面）
+      - /mnt/<tank-pool>/mediasync-export:/export
+      # 媒体目录务必保持 :ro 只读挂载
+      - /mnt/<tank-pool>/Anime:/media/anime:ro
+    command: ["watch", "--config", "/config/config.yaml"]

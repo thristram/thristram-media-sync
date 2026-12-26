@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MediaSync Transfer Folder Marker (v1)",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "v": {
+      "const": 1
+    },
+    "folderId": {
+      "type": "string",
+      "format": "uuid"
+    }
+  },
+  "required": [
+    "v",
+    "folderId"
+  ]
+}

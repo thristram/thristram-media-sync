@@ -1,0 +1,25 @@
+# Go binaries and test artifacts
+agent/mediasync-agent
+*.exe
+*.test
+*.out
+
+# Local agent config & runtime state (keep *.example*)
+config.yaml
+agent/config.yaml
+agent/deploy/*/config.yaml
+state/
+export/
+*.db
+*.db-wal
+*.db-shm
+*.db.zst
+*.tmp
+
+# macOS / Xcode
+.DS_Store
+._*
+DerivedData/
+build/
+*.xcuserdata/
+*.xcworkspace/xcshareddata/swiftpm/Package.resolved

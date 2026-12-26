@@ -1,0 +1,20 @@
+deviceId: "REPLACE-WITH-UUIDGEN-ATL-DEVICE"
+stateDir: "/state"
+exportDir: "/export"
+workers: 1
+stabilityWaitSeconds: 10
+scheduleCron: "0 4 * * *"
+keepExports: 3
+
+profiles:
+  # profileId 必须与 Seattle NAS 上的 Anime Profile 完全相同
+  - profileId: "REPLACE-WITH-SHARED-ANIME-PROFILE-UUID"
+    name: "Anime"
+    side: "ATL"
+    # rootId 必须与 Seattle 不同，各自独立生成
+    rootId: "REPLACE-WITH-UUIDGEN-ATL-ANIME-ROOT"
+    mediaRoot: "/media/anime"
+    epoch: 1
+    ruleFile: ""
+    excludePatterns: []
+    cloudPolicy: "localOnly"

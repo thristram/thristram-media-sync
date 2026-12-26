@@ -1,0 +1,379 @@
+openapi: 3.1.0
+info:
+  title: MediaSync · Phase 3 精简云端索引 API
+  version: 1.2.0
+  description: >
+    单用户双 NAS 精简版索引同步 API（4 个核心接口）。
+    所有版本作用于 (owner, profileId, epoch, stream)。
+    上传校验由 Cloudflare R2 原生 x-amz-checksum-sha256 与 CopyObject 承担，
+    Vercel Serverless 不下载或中转快照字节。
+servers:
+  - url: https://api.example.invalid/v1/mediasync
+paths:
+  /profiles/{profileId}/heads:
+    get:
+      operationId: readHeads
+      summary: 查询当前已发布的 HEAD 快照列表（支持 ETag / 304）
+      parameters:
+        - in: path
+          name: profileId
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: If-None-Match
+          required: false
+          schema:
+            type: string
+      security:
+        - user: []
+        - device: []
+      responses:
+        '200':
+          description: 当前授权可见的 HEAD 列表
+          headers:
+            ETag:
+              schema:
+                type: string
+              description: 当前流版本集合对应的不透明标签
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HeadList'
+        '304':
+          description: 无变化，无响应正文
+        default:
+          description: 400/401/403/404/429/5xx
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /snapshots:
+    post:
+      operationId: reserveSnapshot
+      summary: 预留不可变快照版本并签发带 SHA-256 校验的 R2 暂存 PUT URL
+      security:
+        - user: []
+        - device: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reserve'
+      responses:
+        '200':
+          description: 预留成功，返回目标对象元信息与 R2 上传凭证
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+        default:
+          description: 400/401/403/409(STALE)/413/422(INVALID)/429/5xx
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /snapshots/{snapshotId}/complete:
+    post:
+      operationId: publishSnapshot
+      summary: 校验暂存对象存在并冻结复制至最终 key，原子 CAS 切换 HEAD 指针
+      parameters:
+        - in: path
+          name: snapshotId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - user: []
+        - device: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Complete'
+      responses:
+        '200':
+          description: 发布成功（或重复 complete 的幂等确认）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default:
+          description: 400/401/403/404/409(STALE)/410(EXPIRED)/429/5xx
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /snapshots/{snapshotId}/download:
+    post:
+      operationId: requestDownload
+      summary: 为已发布的不可变快照签发短时 R2 GET URL
+      parameters:
+        - in: path
+          name: snapshotId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - user: []
+      responses:
+        '200':
+          description: 返回快照元信息与短时下载 URL
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Download'
+        default:
+          description: 400/401/403/404/429/5xx
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  securitySchemes:
+    user:
+      type: http
+      scheme: bearer
+      description: Mac 端静态 user Token（可读全部已授权 Profile，仅在开启 baseBackup 时可写 BASE 流）
+    device:
+      type: http
+      scheme: bearer
+      description: NAS Agent 静态 device Token（仅限绑定单个 profileId 与 side）
+
+  schemas:
+    Error:
+      type: object
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          enum:
+            - INVALID
+            - AUTH
+            - DENIED
+            - MISSING
+            - STALE
+            - EXPIRED
+            - NOT_READY
+            - DIGEST
+            - LIMIT
+            - RETRY
+        message:
+          type: string
+        requestId:
+          type: string
+          format: uuid
+      required:
+        - code
+        - message
+        - requestId
+
+    Object:
+      type: object
+      additionalProperties: false
+      properties:
+        snapshotId:
+          type: string
+          format: uuid
+        profileId:
+          type: string
+          format: uuid
+        stream:
+          type: string
+          enum:
+            - SEA
+            - ATL
+            - BASE
+        version:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+        epoch:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+        ruleHash:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+          description: 规则文件原始 UTF-8 字节的 BLAKE3-256
+        scanId:
+          type: string
+          format: uuid
+        observedAt:
+          type: string
+          format: date-time
+        entryCount:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        compressedHash:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+          description: 压缩快照的 BLAKE3-256（供 Mac 下载后做端到端复核）
+        compressedSha256:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+          description: 压缩快照的 SHA-256（供 R2 上传原生校验）
+        compressedBytes:
+          type: integer
+          minimum: 1
+          maximum: 1073741824
+        rawBytes:
+          type: integer
+          minimum: 1
+          maximum: 8589934592
+      required:
+        - snapshotId
+        - profileId
+        - stream
+        - version
+        - epoch
+        - ruleHash
+        - scanId
+        - observedAt
+        - entryCount
+        - compressedHash
+        - compressedSha256
+        - compressedBytes
+        - rawBytes
+
+    Reserve:
+      type: object
+      additionalProperties: false
+      properties:
+        profileId:
+          type: string
+          format: uuid
+        stream:
+          type: string
+          enum:
+            - SEA
+            - ATL
+            - BASE
+        epoch:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+        ruleHash:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+        scanId:
+          type: string
+          format: uuid
+        observedAt:
+          type: string
+          format: date-time
+        entryCount:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        compressedHash:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+        compressedSha256:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+        compressedBytes:
+          type: integer
+          minimum: 1
+          maximum: 1073741824
+        rawBytes:
+          type: integer
+          minimum: 1
+          maximum: 8589934592
+        parentVersion:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+      required:
+        - profileId
+        - stream
+        - epoch
+        - ruleHash
+        - scanId
+        - observedAt
+        - entryCount
+        - compressedHash
+        - compressedSha256
+        - compressedBytes
+        - rawBytes
+        - parentVersion
+
+    Link:
+      type: object
+      additionalProperties: false
+      properties:
+        url:
+          type: string
+          format: uri
+          pattern: '^https://'
+        expiresAt:
+          type: string
+          format: date-time
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+      required:
+        - url
+        - expiresAt
+        - headers
+
+    Ticket:
+      type: object
+      additionalProperties: false
+      properties:
+        snapshot:
+          $ref: '#/components/schemas/Object'
+        upload:
+          $ref: '#/components/schemas/Link'
+      required:
+        - snapshot
+        - upload
+
+    Complete:
+      type: object
+      additionalProperties: false
+      properties:
+        compressedHash:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+        compressedSha256:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+      required:
+        - compressedHash
+        - compressedSha256
+
+    Download:
+      type: object
+      additionalProperties: false
+      properties:
+        snapshot:
+          $ref: '#/components/schemas/Object'
+        download:
+          $ref: '#/components/schemas/Link'
+      required:
+        - snapshot
+        - download
+
+    HeadList:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Object'
+          maxItems: 3
+      required:
+        - items

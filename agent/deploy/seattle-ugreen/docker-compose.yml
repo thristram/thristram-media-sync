@@ -1,0 +1,18 @@
+services:
+  mediasync-agent:
+    # 替换为你的 GitHub 用户名（必须全小写）
+    image: ghcr.io/<your-github-username>/mediasync-agent:latest
+    container_name: mediasync-agent
+    restart: unless-stopped
+    # 请按 UGOS Pro 上对该媒体目录有只读权限的 UID:GID 调整（如 1000:100）
+    user: "1000:1000"
+    environment:
+      - TZ=America/Los_Angeles
+    volumes:
+      # 请替换为实际共享目录路径
+      - ./config.yaml:/config/config.yaml:ro
+      - ./state:/state
+      - /volume1/mediasync-export:/export
+      # 媒体目录务必保持 :ro 只读挂载
+      - /volume1/media/Anime:/media/anime:ro
+    command: ["watch", "--config", "/config/config.yaml"]

@@ -1,0 +1,24 @@
+# MediaSync Index Agent 配置示例
+# 使用 uuidgen 生成各个 UUID：
+#   - deviceId: 每台 NAS 唯一
+#   - profileId: 两台 NAS 同一个媒体库（如 Anime）必须使用【相同】的 profileId
+#   - rootId: 每台 NAS 各自独立生成，用于防止挂错盘
+
+deviceId: "11111111-1111-4111-8111-000000000001"
+stateDir: "/state"              # 存放 agent.db 与哈希缓存（本地持久化可写目录，建议放 SSD/NVMe）
+exportDir: "/export"            # 存放导出快照 {profileId}/{scanId}.db.zst 与 latest.json（媒体树外）
+workers: 1                      # 默认 1 保护机械盘顺序吞吐；SSD/高并发可改为 2
+stabilityWaitSeconds: 10        # 新文件/变更文件稳定等待窗口（秒）
+scheduleCron: "0 4 * * *"       # 每日当地 04:00 自动增量对账（留空关闭定时）
+keepExports: 3                  # 每个 Profile 本地保留最近几份导出快照
+
+profiles:
+  - profileId: "22222222-2222-4222-8222-000000000001"
+    name: "Anime"
+    side: "SEA"                 # Seattle 填 SEA，Atlanta 填 ATL
+    rootId: "33333333-3333-4333-8333-000000000001"
+    mediaRoot: "/media/anime"   # 容器内只读挂载路径
+    epoch: 1
+    ruleFile: ""                # 留空代表默认空规则 "{}"
+    excludePatterns: []         # 可选追加排除模式（支持 glob）
+    cloudPolicy: "localOnly"    # Phase 1 固定 localOnly；Phase 3 可切换 snapshot
