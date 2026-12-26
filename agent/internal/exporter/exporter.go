@@ -2,6 +2,8 @@ package exporter
 
 import (
 	"database/sql"
+	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -12,6 +14,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"lukechampine.com/blake3"
 	_ "modernc.org/sqlite"
 
 	"github.com/thristram/thristram-media-sync/agent/internal/config"
@@ -55,9 +58,39 @@ type LatestPointer struct {
 	CompressedSHA256 string `json:"compressedSha256"`
 }
 
+// ExportOptions controls snapshot export behavior.
+type ExportOptions struct {
+	ForceRebuild bool
+}
+
+// ExportResult describes the outcome of ExportSnapshotWithOptions.
+type ExportResult struct {
+	Pointer        *LatestPointer
+	ReusedSnapshot bool
+}
+
+type exportState struct {
+	ScanID      string `json:"scanId"`
+	EntriesHash string `json:"entriesHash"`
+}
+
+const exportStateFileName = ".export-state.json"
+
 // ExportSnapshot exports the latest COMPLETE entries for profile from db into
 // exportDir/{profileId}/{scanId}.db.zst and atomically updates latest.json.
 func ExportSnapshot(db *state.DB, exportDir string, profile config.ProfileConfig, keepExports int) (*LatestPointer, error) {
+	res, err := ExportSnapshotWithOptions(db, exportDir, profile, keepExports, ExportOptions{})
+	if err != nil {
+		return nil, err
+	}
+	return res.Pointer, nil
+}
+
+// ExportSnapshotWithOptions exports the latest COMPLETE entries for profile.
+// When !opts.ForceRebuild and the exported entry set and profile metadata match
+// the existing snapshot on disk, it reuses {scanId}.db.zst and only atomically
+// refreshes latest.json's observedAt timestamp.
+func ExportSnapshotWithOptions(db *state.DB, exportDir string, profile config.ProfileConfig, keepExports int, opts ExportOptions) (*ExportResult, error) {
 	lastRun, err := db.QueryLatestCompleteScan(profile.ProfileID)
 	if err != nil {
 		return nil, fmt.Errorf("query latest complete scan: %w", err)
@@ -79,6 +112,48 @@ func ExportSnapshot(db *state.DB, exportDir string, profile config.ProfileConfig
 		return nil, fmt.Errorf("create export dir %q: %w", profileExportDir, err)
 	}
 
+	observedAt := lastRun.FinishedAt
+	if observedAt == "" {
+		observedAt = time.Now().UTC().Format(time.RFC3339)
+	}
+
+	fingerprint := computeSnapshotFingerprint(profile, ruleHash, entries)
+	statePath := filepath.Join(profileExportDir, exportStateFileName)
+	tmpStatePath := filepath.Join(profileExportDir, exportStateFileName+".tmp")
+	tmpLatestPath := filepath.Join(profileExportDir, "latest.json.tmp")
+	finalLatestPath := filepath.Join(profileExportDir, "latest.json")
+
+	if !opts.ForceRebuild {
+		prev, prevErr := ReadLatest(exportDir, profile.ProfileID)
+		st, stErr := readExportState(statePath)
+		if prevErr == nil && stErr == nil && prev != nil && st != nil &&
+			prev.V == 1 &&
+			prev.ProfileID == profile.ProfileID &&
+			prev.Side == profile.Side &&
+			prev.RootID == profile.RootID &&
+			prev.Epoch == profile.Epoch &&
+			prev.RuleHash == ruleHash &&
+			prev.EntryCount == int64(len(entries)) &&
+			st.ScanID == prev.ScanID &&
+			st.EntriesHash == fingerprint {
+			zstPath := filepath.Join(profileExportDir, prev.ScanID+".db.zst")
+			if fi, statErr := os.Stat(zstPath); statErr == nil && !fi.IsDir() && fi.Size() == prev.CompressedBytes {
+				ptr := *prev
+				ptr.ObservedAt = observedAt
+				rawJSON, err := json.MarshalIndent(&ptr, "", "  ")
+				if err != nil {
+					return nil, err
+				}
+				rawJSON = append(rawJSON, '\n')
+				defer func() { _ = os.Remove(tmpLatestPath) }()
+				if err := writeFileAtomic(tmpLatestPath, finalLatestPath, rawJSON); err != nil {
+					return nil, fmt.Errorf("refresh latest.json: %w", err)
+				}
+				return &ExportResult{Pointer: &ptr, ReusedSnapshot: true}, nil
+			}
+		}
+	}
+
 	// Ensure export scanId is unique per exported snapshot file (and valid UUID).
 	exportScanID := lastRun.ScanID
 	if _, err := uuid.Parse(exportScanID); err != nil {
@@ -91,19 +166,13 @@ func ExportSnapshot(db *state.DB, exportDir string, profile config.ProfileConfig
 		finalZstPath = filepath.Join(profileExportDir, exportScanID+".db.zst")
 	}
 
-	observedAt := lastRun.FinishedAt
-	if observedAt == "" {
-		observedAt = time.Now().UTC().Format(time.RFC3339)
-	}
-
 	tmpDBPath := filepath.Join(profileExportDir, "."+exportScanID+".db.tmp")
 	tmpZstPath := filepath.Join(profileExportDir, "."+exportScanID+".db.zst.tmp")
-	tmpLatestPath := filepath.Join(profileExportDir, "latest.json.tmp")
-	finalLatestPath := filepath.Join(profileExportDir, "latest.json")
 
 	defer func() {
 		_ = os.Remove(tmpDBPath)
 		_ = os.Remove(tmpZstPath)
+		_ = os.Remove(tmpStatePath)
 		_ = os.Remove(tmpLatestPath)
 	}()
 
@@ -119,6 +188,18 @@ func ExportSnapshot(db *state.DB, exportDir string, profile config.ProfileConfig
 
 	if err := os.Rename(tmpZstPath, finalZstPath); err != nil {
 		return nil, fmt.Errorf("atomic rename snapshot zst: %w", err)
+	}
+
+	stBytes, err := json.MarshalIndent(exportState{
+		ScanID:      exportScanID,
+		EntriesHash: fingerprint,
+	}, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	stBytes = append(stBytes, '\n')
+	if err := writeFileAtomic(tmpStatePath, statePath, stBytes); err != nil {
+		return nil, fmt.Errorf("write %s: %w", exportStateFileName, err)
 	}
 
 	ptr := &LatestPointer{
@@ -150,7 +231,46 @@ func ExportSnapshot(db *state.DB, exportDir string, profile config.ProfileConfig
 		_ = pruneOldExports(profileExportDir, exportScanID+".db.zst", keepExports)
 	}
 
-	return ptr, nil
+	return &ExportResult{Pointer: ptr, ReusedSnapshot: false}, nil
+}
+
+func computeSnapshotFingerprint(profile config.ProfileConfig, ruleHash string, entries []state.Entry) string {
+	h := blake3.New(32, nil)
+	var buf [8]byte
+	writeInt64 := func(v int64) {
+		binary.LittleEndian.PutUint64(buf[:], uint64(v))
+		_, _ = h.Write(buf[:])
+	}
+	writeString := func(s string) {
+		writeInt64(int64(len(s)))
+		_, _ = h.Write([]byte(s))
+	}
+
+	writeString(profile.ProfileID)
+	writeString(profile.Side)
+	writeString(profile.RootID)
+	writeInt64(profile.Epoch)
+	writeString(ruleHash)
+	writeInt64(int64(len(entries)))
+	for _, e := range entries {
+		writeString(e.Path)
+		writeInt64(e.Size)
+		writeInt64(e.MtimeNs)
+		_, _ = h.Write(e.Hash[:])
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+func readExportState(path string) (*exportState, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var st exportState
+	if err := json.Unmarshal(raw, &st); err != nil {
+		return nil, err
+	}
+	return &st, nil
 }
 
 // ReadLatest reads latest.json for profileID if it exists.

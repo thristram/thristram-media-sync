@@ -19,7 +19,7 @@
 
 ---
 
-## 2. 功能需求（R01–R14）
+## 2. 功能需求（R01–R15）
 
 | 编号 | 必须实现的行为 | 所属阶段 | 对应验收 |
 |---|---|---|---|
@@ -37,6 +37,7 @@
 | **R12** | **无 Agent 降级**：支持 Mac 通过 SMB 直接扫描未部署或暂不可用 Agent 的媒体根，生成与 Agent 快照等价的本地观察值（并采用共同祖先批量预检减少 SMB 查询）。 | Phase 2 | M11 |
 | **R13** | **精简云端索引（Phase 3）**：可选启用动画索引快照云同步（私有 R2 + MongoDB + Vercel，4 个核心接口）。服务端上传校验基于 R2 原生 `x-amz-checksum-sha256` + R2 内部 `CopyObject`，Vercel 不中转大文件字节；断网/离线仍可使用本地历史快照预览。 | Phase 3 | C01–C04 |
 | **R14** | **生态集成边界（Phase 4）**：与 `Anime-host-service` / `Anime-React-Download-Helper` 解耦并预留只读状态/库存接口；漫画同步在 Phase 4 直接基于 `MangaReader` 源码评估并扩展，不预先强制跨 App 协议。 | Phase 4 | 后续专项验收 |
+| **R15** | **UI 语言与进度可观测性**：Mac App 默认界面语言为 **English**，在 `Settings (⌘,) → General` 提供可选切换至 **中文（简体）**。`Apply Changes`（及 `Prepare Transfer`）主视图必须提供**醒目的总体进度条、已传/总字节数、实时吞吐速率（MB/s）与剩余时间预估（ETA）**；主界面采用通俗状态文案（`Queued / Copying… / Backing up old… / Publishing… / Done`），内部 Journal 状态码（`STAGED / INTENT / TEMP_OK / OLD_SAFE / PUBLISHED / COMMITTED`）收纳在可折叠的排障详情中。 | Phase 2 | M08、M09 |
 
 ---
 

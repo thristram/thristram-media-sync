@@ -26,7 +26,8 @@ Mac 维护一份私有 SQLite 数据库（位于 `~/Library/Application Support/
 | 表 | 唯一键 | 用途与关键字段 |
 |---|---|---|
 | `profiles` | `profile_id` | 名称、`epoch`、规则摘要 `rule_hash`、排他规则、云策略（`localOnly`/`snapshot`）、暂停状态、打包优先级 |
-| `bindings` | `(profile_id, side)` | `root_id`、当前挂载路径提示、SMB 服务器/共享名特征、最后绑定确认时间、卷能力标记 |
+| `endpoints` | `side` | `SEA`/`ATL` 共享配置：单台 NAS 的统一导出根目录 `export_dir`（可留空，留空则降级为 Mac SMB 扫描）、`smb_hint`、`last_online_at`、`last_snapshot_at` |
+| `bindings` | `(profile_id, side)` | 该 Profile 在指定 NAS 上的**媒体根目录**路径提示、卷能力标记、以及强校验身份 `root_id`（不重复保存导出目录） |
 | `transfer_folders` | `folder_id` | 最近路径、是否为默认目录、可选容量上限与安全余量设置、上次可用空间 |
 | `scans` | `scan_id` | `profile_id`、`side`、`source`（`agent_smb`/`mac_smb`/`cloud`）、`status`（`COMPLETE`/`PARTIAL`）、`observed_at`、`entry_count` |
 | `observed` | `(profile_id, side, path_key)` | 原始相对 `path`、`size`、`mtime_ns`、`hash`、`scan_id`、状态（`PRESENT`/`ABSENT`/`UNKNOWN`） |
@@ -43,12 +44,19 @@ Mac 维护一份私有 SQLite 数据库（位于 `~/Library/Application Support/
 
 ## 3. 快照读取与无 Agent SMB 降级
 
-### 3.1 读取 Agent 导出快照（默认路径）
-1. 从用户绑定的导出共享目录读取 `latest.json`，核对 `profileId`、`side`、`rootId`、`ruleHash`、`epoch`。
+### 3.1 读取 Agent 导出快照（默认路径 + 离线导入）
+Mac App 在 **`endpoints`** 表中为每台 NAS 维护一个共享的导出根目录（对应 Docker 挂载的 `/export`）：
+- **在线自动读取 / `Refresh`**：当 `SEA` 或 `ATL` 在线且已配置 `export_dir` 时，启动或点击 `Refresh` 自动读取 `<export_dir>/<profileId>/latest.json` 与 `{scanId}.db.zst`。
+- **离线 / 远端手动导入（`Import Snapshot…` · `⌘I`）**：支持从任意本地目录或下载文件夹（如 `~/Downloads/ATL-export/`）手动导入 `latest.json` + `{scanId}.db.zst`，**自动识别**其中的 `profileId`、`side`、`rootId` 归属，无需手动输入 UUID。
+
+导入校验流水线：
+1. 读取 `latest.json`，核对 `profileId`、`side`、`rootId`、`ruleHash`、`epoch`。
 2. 复制 `{scanId}.db.zst` 至本机临时目录，校验 `compressedBytes` 和 `compressedHash`（BLAKE3-256）。
 3. 限长流式 Zstd 解压（默认压缩上限 1 GiB，解压上限 8 GiB）。
 4. 只读打开 SQLite，校验 `user_version = 1`、`PRAGMA integrity_check`、必要 `meta` 键与 `entryCount` 一致。
 5. 分批导入 `observed` 暂存集合，全部校验通过后原子切换当前 `HEAD`；任何一步失败均保留上一完整 `HEAD`。
+
+> 若某台 NAS 的 `export_dir` 留空，且当前无手动导入快照，则自动降级走 §3.2 Mac SMB 直接扫描。
 
 ### 3.2 Mac SMB 直接扫描（降级路径）
 - 适用于未部署 Agent 或容器临时不可用的情况。
@@ -163,8 +171,11 @@ flowchart LR
 
 ---
 
-## 7. 性能与用户体验注意点
+## 7. 界面结构、性能与用户体验
+- **原生导航（5 项侧栏 + 独立设置）**：采用 `NavigationSplitView`，侧栏精简为 `Overview`、`Conflicts`（含首次盘点 `PATH_MATCH` 同内容目录改名与就地 `Local Plan`）、`Prepare`（Finder 风格可展开目录树，直接标注 `+ Add / ~ Replace / - Delete`）、`Apply`、`History & Trash`；`Overview` 按当前是否已有入站 `READY` 批次智能突出单个主按钮；`Settings (⌘,)` 为独立弹窗（含 `General` 与 `Profiles` 双端挂载及 `rootId` 绑定）。
+- **国际化**：默认 **English**，在 `Settings (⌘,) → General → Language` 提供实时切换至 **中文（简体）**。
+- **总体进度与 ETA**：`Apply`（及 `Prepare`）主视图顶部展示醒目的总体进度条、已传/总字节数、基于指数移动平均（EMA）吞吐速率计算的动态 **ETA** 预估。主界面使用通俗状态文案（`Queued` / `Copying…` / `Staged` / `Backing up old…` / `Publishing…` / `Done` / `Interrupted`），底层 Journal 状态码（`STAGED / INTENT / TEMP_OK / OLD_SAFE / PUBLISHED / COMMITTED`）默认折叠于 `Technical Details (Journal)` 排障区域。
 - 默认按 `batchId` 聚合 `receipts.jsonl`，避免海量小文件场景下单个目录堆积数万 JSON。
-- 所有文件扫描、哈希与 SMB I/O 运行在后台线程，UI 保持流畅并展示当前吞吐速率、预估剩余时间与可随时暂停/恢复的控制按钮。
-- 针对 Atlanta Realtek 8125 等可能对持续满速 SMB 敏感的网卡，预留可配置的并发/限速参数。
-- UI 页面细节后续在 [`../mockups/`](../mockups/README.md) 中逐屏对齐。
+- 所有文件扫描、哈希与 SMB I/O 运行在后台线程，UI 保持流畅并提供随时暂停/恢复控制按钮。
+- 针对持续满速 SMB 敏感的网卡，预留可配置的并发/限速参数。
+- 交互原型见 [`../mockups/mediasync-mac-mockup.html`](../mockups/mediasync-mac-mockup.html)。

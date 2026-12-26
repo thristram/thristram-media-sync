@@ -55,6 +55,7 @@ CREATE INDEX by_content ON entries (size, hash);
 
 - 压缩格式：Zstandard 单帧、无外部字典、默认 Level 3，文件名 `{scanId}.db.zst`。
 - 同目录先完整写入并原子重命名 `{scanId}.db.zst`，再原子重命名发布 `latest.json`。
+- 若新一轮 `COMPLETE` 扫描的条目集合与元数据同上次完全一致且现存 `{scanId}.db.zst` 有效，Agent 可保留原有 `{scanId}.db.zst` 不变，仅原子刷新 `latest.json` 的 `observedAt` 为最新完成扫描时间。
 - `latest.json` 遵循 [schemas/latest.schema.json](schemas/latest.schema.json)，包含：
   `v`（`1`）、`profileId`、`side`、`rootId`、`scanId`、`epoch`、`ruleHash`、`entryCount`、`observedAt`、`rawBytes`、`compressedBytes`、`compressedHash`（BLAKE3-256）、`compressedSha256`（SHA-256）。
 

@@ -156,6 +156,10 @@ func (w *Watcher) Run(ctx context.Context) error {
 			if !ok {
 				return nil
 			}
+			const triggerOps = fsnotify.Create | fsnotify.Write | fsnotify.Remove | fsnotify.Rename
+			if ev.Op&triggerOps == 0 {
+				continue
+			}
 			idx, found := findOwner(&mu, dirOwner, ev.Name)
 			if !found {
 				continue

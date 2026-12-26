@@ -186,13 +186,19 @@ func scanAndExportOne(ctx context.Context, db *state.DB, cfg *config.Config, p c
 		res.EntryCount, res.HashedCount, res.ReusedCount, res.IssueCount)
 
 	if res.Status == "COMPLETE" {
-		ptr, err := exporter.ExportSnapshot(db, cfg.ExportDir, p, cfg.KeepExports)
+		expRes, err := exporter.ExportSnapshotWithOptions(db, cfg.ExportDir, p, cfg.KeepExports, exporter.ExportOptions{})
 		if err != nil {
 			logger.Printf("[%s/%s] export error: %v", p.Side, p.Name, err)
 			return exitIO
 		}
-		logger.Printf("[%s/%s] exported snapshot %s (entries=%d raw=%dB zst=%dB blake3=%s)",
-			p.Side, p.Name, ptr.ScanID, ptr.EntryCount, ptr.RawBytes, ptr.CompressedBytes, ptr.CompressedHash[:12])
+		ptr := expRes.Pointer
+		if expRes.ReusedSnapshot {
+			logger.Printf("[%s/%s] snapshot unchanged (%s); refreshed latest.json observedAt=%s",
+				p.Side, p.Name, ptr.ScanID, ptr.ObservedAt)
+		} else {
+			logger.Printf("[%s/%s] exported snapshot %s (entries=%d raw=%dB zst=%dB blake3=%s)",
+				p.Side, p.Name, ptr.ScanID, ptr.EntryCount, ptr.RawBytes, ptr.CompressedBytes, ptr.CompressedHash[:12])
+		}
 		return exitOK
 	}
 	if res.Status == "PARTIAL" || res.Status == "INTERRUPTED" {
@@ -206,6 +212,7 @@ func cmdExport(args []string) int {
 	fs := flag.NewFlagSet("export", flag.ContinueOnError)
 	configPath := fs.String("config", "/config/config.yaml", "path to config yaml")
 	profileID := fs.String("profile", "", "optional profileId filter")
+	force := fs.Bool("force", false, "force rebuilding .db.zst even when entries are unchanged")
 	if err := fs.Parse(args); err != nil {
 		return exitConfig
 	}
@@ -224,13 +231,19 @@ func cmdExport(args []string) int {
 
 	logger := log.New(os.Stdout, "", log.LstdFlags)
 	for _, p := range profiles {
-		ptr, err := exporter.ExportSnapshot(db, cfg.ExportDir, p, cfg.KeepExports)
+		expRes, err := exporter.ExportSnapshotWithOptions(db, cfg.ExportDir, p, cfg.KeepExports, exporter.ExportOptions{ForceRebuild: *force})
 		if err != nil {
 			logger.Printf("[%s/%s] export failed: %v", p.Side, p.Name, err)
 			return exitIO
 		}
-		logger.Printf("[%s/%s] exported snapshot %s (entries=%d raw=%dB zst=%dB)",
-			p.Side, p.Name, ptr.ScanID, ptr.EntryCount, ptr.RawBytes, ptr.CompressedBytes)
+		ptr := expRes.Pointer
+		if expRes.ReusedSnapshot {
+			logger.Printf("[%s/%s] snapshot unchanged (%s); refreshed latest.json observedAt=%s",
+				p.Side, p.Name, ptr.ScanID, ptr.ObservedAt)
+		} else {
+			logger.Printf("[%s/%s] exported snapshot %s (entries=%d raw=%dB zst=%dB)",
+				p.Side, p.Name, ptr.ScanID, ptr.EntryCount, ptr.RawBytes, ptr.CompressedBytes)
+		}
 	}
 	return exitOK
 }

@@ -1,8 +1,16 @@
 # UI Mockups · Phase 2 原型讨论区
 
-本目录用于存放 **Phase 2（Mac SwiftUI App）** 启动前的界面草图、交互说明与截图。建议先一起敲定以下核心界面的信息架构与操作流，再开始编写 SwiftUI 代码。
+本目录用于存放 **Phase 2（Mac SwiftUI App）** 启动前的界面草图、交互说明与原型。
 
-## 待设计界面清单
+## 可交互原型
+
+- **[mediasync-mac-mockup.html](mediasync-mac-mockup.html)**（v2.4 · Apple macOS HIG · English 默认 / 可切中文）：
+  - **English 默认界面**：在 **`⌘,` Settings → General → Language** 中可实时切换 `English` / `中文`。
+  - 采用原生 `NavigationSplitView` 结构：统一工具栏、可折叠 5 项侧栏（**Overview · Conflicts · Prepare · Apply · History & Trash**）、智能单主按钮（自动判断执行到达批次或准备出发）、**Overview `Import Snapshot… (⌘I)` / `Refresh` 快照导入入口**，以及独立 **`⌘,` Settings** 弹窗（`Profiles` 标签页已拆分为 **NAS Snapshot Export Folders** 与 **Profile Media Folders**，每台 NAS 仅配置一次共享导出目录）。
+  - **Apply 总进度条与 ETA 预估**：醒目的整体进度条、已传/总字节、实时吞吐速率（`MB/s`）与动态剩余时间估算（`ETA`）；主界面使用通俗状态文案（`Queued / Copying… / Backing up old… / Publishing… / Done`），底层 Journal 阶段码收纳在可折叠的 `Technical Details (Journal)` 排障区中。
+  - **严格遵循 v1 仅路径模型**：仅展示相对路径、文件数、字节大小、mtime 与 BLAKE3 前缀；`Conflicts` Master-Detail 统一处理内容冲突、删改冲突、两步合并与首次目录改名（`Local Plan` 0 B）。
+
+## 待定稿界面清单
 
 | 编号 | 拟定文件名 | 页面 / 弹窗 | 关键交互与信息 |
 |---|---|---|---|

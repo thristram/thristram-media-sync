@@ -25,8 +25,8 @@
 |---|---|
 | `scan [--profile <id>]` | 执行增量扫描（命中缓存跳过读盘）；全部稳定无遗漏后自动更新 `current_entries` 并触发 `export` |
 | `verify [--profile <id>]` | 绕过哈希缓存，强制重新流式读取并计算所有文件的完整 BLAKE3-256，校验缓存一致性 |
-| `watch` | 常驻模式：启动先执行一次增量 `scan`，随后监听 `fsnotify` 事件（防抖合并后触发局部复核/增量扫）并按 `scheduleCron` 定期全量对账 |
-| `export [--profile <id>]` | 基于最近一次完整 `current_entries` 重新导出干净的 `{scanId}.db.zst` 与 `latest.json` |
+| `watch` | 常驻模式：启动先执行一次增量 `scan`，随后监听 `fsnotify` 事件（忽略纯 `Chmod` 与排除文件，防抖合并后触发增量扫）并按 `scheduleCron` 定期全量对账 |
+| `export [--profile <id>] [--force]` | 基于最近一次完整 `current_entries` 导出 `{scanId}.db.zst` 与 `latest.json`；若条目集合与元数据未变，默认复用现有 `.db.zst` 并仅刷新 `latest.json` 的 `observedAt`（传 `--force` 强制重建） |
 | `status [--json]` | 打印各 Profile 的最后完整扫描时间、文件数、总字节数、待重试任务、以及 SMB 危险字符告警汇总 |
 
 **退出码约定**：
@@ -123,6 +123,7 @@ profiles:
 4. 原子 `rename` 为 `{scanId}.db.zst`。
 5. 生成 `latest.json.tmp` 并原子 `rename` 为 `latest.json`。
 6. 按 `keepExports` 清理更早的历史 `.db.zst` 文件（不删除正在引用的 `latest.json` 指向对象）。
+7. **零变更复用优化**：若本轮 `COMPLETE` 扫描的条目集合（`path`、`size`、`mtime_ns`、`hash`）及 Profile 元数据（`profileId`、`side`、`rootId`、`epoch`、`ruleHash`）与上次导出的 `.export-state.json` 完全一致，且现存 `{scanId}.db.zst` 文件大小匹配，则跳过重建 `.db.zst`，仅原子更新 `latest.json` 中的 `observedAt` 时间戳（`export --force` 可强制重建）。
 
 ---
 

@@ -1,0 +1,1961 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediaSync · macOS Design Prototype</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .window-shadow { box-shadow: 0 2px 6px rgba(0,0,0,0.06), 0 18px 48px rgba(0,0,0,0.10); }
+    .sheet-shadow { box-shadow: 0 8px 32px rgba(0,0,0,0.22); }
+    .kbd {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--content);
+      font-size: 12px;
+      line-height: 1;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--muted-foreground);
+    }
+    button:focus-visible, select:focus-visible, input:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-[1360px] mx-auto px-2 py-3 sm:px-5 sm:py-5">
+    <!-- Native macOS Window Frame -->
+    <div class="rounded-xl border border-[var(--border)] bg-[var(--content)] overflow-hidden window-shadow">
+      <!-- Unified macOS Toolbar -->
+      <header class="flex items-center justify-between gap-2 px-3 sm:px-4 h-12 border-b border-[var(--border)] bg-[var(--sidebar)]">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="hidden sm:flex items-center gap-2 pr-1" aria-hidden="true">
+            <span class="w-3 h-3 rounded-full bg-[var(--error)] opacity-75"></span>
+            <span class="w-3 h-3 rounded-full bg-[var(--warning)] opacity-75"></span>
+            <span class="w-3 h-3 rounded-full bg-[var(--success)] opacity-75"></span>
+          </div>
+          <button id="btnToggleSidebar" type="button" class="hidden md:inline-flex items-center justify-center w-7 h-7 rounded-md text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--card)] transition-colors cursor-pointer" aria-label="Toggle Sidebar">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+          </button>
+          <span id="toolbarTitle" class="font-semibold text-sm tracking-tight truncate">Overview</span>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <select id="profileFilter" aria-label="Profile Filter" class="h-7 rounded-md border border-[var(--border)] bg-[var(--card)] px-2 text-xs text-[var(--foreground)] cursor-pointer"></select>
+
+          <div class="inline-flex items-center h-7 rounded-md border border-[var(--border)] bg-[var(--card)] p-0.5 text-xs" role="group" aria-label="Current Location">
+            <button id="locSEA" type="button" class="h-full px-2.5 rounded font-medium transition-colors cursor-pointer whitespace-nowrap">SEA</button>
+            <button id="locATL" type="button" class="h-full px-2.5 rounded font-medium transition-colors cursor-pointer whitespace-nowrap">ATL</button>
+          </div>
+
+          <button id="btnOpenSettings" type="button" class="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border border-[var(--border)] bg-[var(--card)] text-xs text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer whitespace-nowrap" title="Settings (⌘,)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span id="settingsBtnLabel" class="hidden sm:inline">Settings</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Mobile Tab Strip -->
+      <nav id="mobileNav" class="md:hidden flex items-center gap-1 overflow-x-auto no-scrollbar px-3 py-2 border-b border-[var(--border)] bg-[var(--sidebar)] text-xs"></nav>
+
+      <!-- NavigationSplitView Body -->
+      <div class="flex flex-col md:flex-row min-h-[640px]">
+        <aside id="sidebar" class="hidden md:flex md:flex-col w-52 shrink-0 border-r border-[var(--border)] bg-[var(--sidebar)] px-2.5 py-3">
+          <nav id="desktopNav" class="space-y-4"></nav>
+        </aside>
+        <main id="mainContent" class="flex-1 min-w-0 flex flex-col bg-[var(--content)]"></main>
+      </div>
+    </div>
+
+    <!-- Subtle caption below window -->
+    <div id="footerCaption" class="flex flex-wrap items-center justify-between gap-2 px-1 pt-2.5 text-xs text-[var(--muted-foreground)]"></div>
+  </div>
+
+  <!-- Native macOS Settings Sheet Modal -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background: rgba(0,0,0,0.32);">
+    <div class="w-full max-w-[620px] rounded-xl border border-[var(--border)] bg-[var(--card)] overflow-hidden sheet-shadow" role="dialog" aria-modal="true" aria-label="Settings">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-[var(--border)] bg-[var(--sidebar)]">
+        <div class="inline-flex items-center rounded-md border border-[var(--border)] bg-[var(--card)] p-0.5 text-xs">
+          <button id="stabGeneral" type="button" data-stab="general" class="px-3 py-1 rounded font-medium cursor-pointer">General</button>
+          <button id="stabProfiles" type="button" data-stab="profiles" class="px-3 py-1 rounded font-medium cursor-pointer">Profiles</button>
+        </div>
+        <button id="btnCloseSettings" type="button" class="text-xs px-2.5 py-1 rounded-md text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--card)] cursor-pointer">Done</button>
+      </div>
+      <div id="settingsBody" class="p-5 space-y-4 text-xs max-h-[75vh] overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- Native macOS Import Snapshot Sheet Modal (⌘I) -->
+  <div id="importModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background: rgba(0,0,0,0.32);">
+    <div class="w-full max-w-[540px] rounded-xl border border-[var(--border)] bg-[var(--card)] overflow-hidden sheet-shadow" role="dialog" aria-modal="true" aria-label="Import Snapshot">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-[var(--border)] bg-[var(--sidebar)]">
+        <span id="importModalTitle" class="text-xs font-semibold">Import Snapshot…</span>
+        <button id="btnCloseImport" type="button" class="text-xs px-2.5 py-1 rounded-md text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--card)] cursor-pointer">Cancel</button>
+      </div>
+      <div id="importBody" class="p-5 space-y-4 text-xs max-h-[75vh] overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- Quiet Toast -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
+    <div id="toastInner" class="px-3.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] text-xs font-medium window-shadow"></div>
+  </div>
+
+  <script>
+    // ---------- Bilingual Strings (EN default, optional ZH in Settings) ----------
+    const I18N = {
+      en: {
+        allProfiles: 'All',
+        settings: 'Settings',
+        done: 'Done',
+        tabGeneral: 'General',
+        tabProfiles: 'Profiles',
+        grpSync: 'Sync',
+        grpRecords: 'Records',
+        nav_dashboard: 'Overview',
+        nav_conflicts: 'Conflicts',
+        nav_prepare: 'Prepare',
+        nav_apply: 'Apply',
+        nav_history: 'History & Trash',
+        captionLeft: 'MediaSync v1 indexes relative paths, sizes, mtime, and BLAKE3-256 only — no media title/episode parsing.',
+        captionRight: 'Shortcuts: <span class="kbd">⌘,</span> Settings · <span class="kbd">⌘I</span> Import Snapshot · Conflicts: <span class="kbd">↑</span> <span class="kbd">↓</span>, <span class="kbd">1</span>–<span class="kbd">4</span>',
+
+        connectedSub: (loc, other, strict) => `Connected to ${loc} · Transfer ${loc} → ${other} · Verify: ${strict ? 'Strict (single BLAKE3 read-back)' : 'Fast (Finder-like)'}`,
+        ctaApplyInbound: (f, t) => `Apply Inbound Batch (${f} → ${t})`,
+        ctaPrepare: (f, t) => `Prepare Transfer (${f} → ${t})`,
+        endpoints: 'Endpoints',
+        btnImportSnap: 'Import Snapshot…',
+        btnRefresh: 'Refresh',
+        btnImportShort: 'Import…',
+        justNow: 'Just now',
+        importTitle: 'Import Snapshot…',
+        importDesc: 'Pick a local folder containing Agent-exported <code class="font-mono">latest.json</code> and <code class="font-mono">.db.zst</code>. Profile, side, and rootId are auto-detected.',
+        importSourceLabel: 'Simulated local snapshot package',
+        importDetected: 'Auto-detected metadata',
+        importIntegrity: 'Integrity',
+        importVerified: 'Verified (BLAKE3-256 & SQLite integrity_check)',
+        importBtn: 'Import',
+        nasExportTitle: 'NAS Snapshot Export Folders',
+        nasExportNote: 'Each NAS shares one export root for all Profiles (mapped to container <code class="font-mono">/export</code>). Leave blank to fall back to Mac SMB scanning.',
+        profilesSectionTitle: 'Profiles',
+        mediaFolderPrefix: 'Media:',
+        filesUnit: (c, sz) => `${c} files · ${sz}`,
+        snapshotLabel: (ts) => `Snapshot ${ts}`,
+        smbOnline: 'SMB Online',
+        offline: 'Offline',
+        smbWarnTitle: (n) => `SMB filename warnings (${n})`,
+        expand: 'Show',
+        collapse: 'Hide',
+        transferFolder: 'Transfer Folder',
+        freeAvail: (gb, note) => `${gb} GB free · ${note}`,
+        pendingTitle: 'Pending',
+        pendingConflicts: 'Conflicts & folder renames',
+        pendingPrepare: (f, t) => `Prepare (${f} → ${t})`,
+        pendingApply: (id) => `Inbound batch (${id})`,
+        itemsCount: (n) => `${n} items →`,
+        selectedSize: (gb) => `${gb} GB selected →`,
+        opsCount: (n) => `${n} ops →`,
+
+        dirLabel: (f, t) => `Direction <strong class="text-[var(--foreground)]">${f} → ${t}</strong> · Select relative paths & set priority`,
+        groupToggle: 'Group sidecar files with parent video',
+        colPath: 'Relative Path',
+        colSize: 'Files / Size',
+        colStatus: 'Status',
+        colOrder: 'Order',
+        stPacked: 'This trip',
+        stOrphan: 'Sidecar only',
+        stDeferred: 'Deferred',
+        stSkip: 'Skipped',
+        tagAdd: '+ Add',
+        tagReplace: '~ Replace',
+        tagRemove: '- Delete',
+        budgetLabel: 'Budget',
+        selectedRatio: (u, a) => `${u} / ${a} GB`,
+        btnSimTravel: (other) => `Simulate arrival at ${other}`,
+        btnPack: (n) => `Pack to folder (${n})`,
+        btnPacking: (p) => `Packing… ${p}%`,
+
+        fltPending: (n) => `Pending (${n})`,
+        fltResolved: 'Resolved',
+        fltAll: 'All',
+        noPendingConflicts: 'All conflicts resolved',
+        noMatch: 'No matching items',
+        noPendingTitle: 'No pending conflicts',
+        noPendingDesc: 'Switch filter to review decisions, or go to Prepare.',
+        bulk: 'Bulk',
+        bulkSEA: 'All SEA',
+        bulkATL: 'All ATL',
+        colField: 'Field',
+        fieldPath: 'Path',
+        fieldSize: 'Size',
+        fieldMtime: 'Modified',
+        fieldHash: 'BLAKE3',
+        baseLabel: 'Base:',
+        baseNone: 'No Base (initial scan, 0 auto-deletes)',
+        decidedPrefix: 'Selected:',
+        btnKeepSEA: 'Keep SEA',
+        btnKeepATL: 'Keep ATL',
+        btnPathSEA: 'Use SEA path',
+        btnPathATL: 'Use ATL path',
+        btnKeepBoth: 'Keep Both',
+        btnSkip: 'Skip',
+        btnSyncDel: 'Sync Delete',
+        btnConfirmMerge: 'Confirm 2-Step Merge',
+        btnExecLocal: (loc) => `Rename locally on ${loc} (Local Plan · 0 B)`,
+        localDone: (loc) => `Done: renamed locally on ${loc} (0 B transferred).`,
+        prevKeepBoth: (p1, p2) => `Result: keeps <code class="font-mono">${p1}</code> and saves copy as <code class="font-mono">${p2}</code>.`,
+        prevMerge: (a, s) => `Order: ① Local rename on ATL <code class="font-mono">${a} → ${s}</code>; ② Replace SEA at the same path.`,
+        prevDel: (p) => `Result: moves <code class="font-mono">${p}</code> on ATL to <code class="font-mono">.mediasync-trash/</code> (kept 30 days).`,
+        prevWin: (p, sz, h) => `Result: both sides converge to <code class="font-mono">${p}</code> (${sz} · ${h}).`,
+        prevSkip: 'Result: skipped for this trip. Neither side will change.',
+        prevLocalMove: (loc, p) => `Result: Local Plan renames on <strong>${loc}</strong> to <code class="font-mono">${p}</code> (0 B transfer).`,
+        prevCrossMove: (p) => `Result: queued as a 0 B MOVE operation for the next trip to unify at <code class="font-mono">${p}</code>.`,
+        prevBothDir: 'Result: both folders keep their current paths. No move or delete.',
+
+        applyTitle: 'Apply',
+        btnStart: 'Start Apply',
+        btnSimDrop: 'Simulate SMB Drop',
+        btnPause: 'Pause',
+        btnResume16: 'Resume from 16 MiB checkpoint',
+        btnContinue: 'Continue',
+        btnReset: 'Reset Demo',
+        verifyFast: 'Fast verify (streaming hash + size check)',
+        verifyStrict: 'Strict verify (single post-write BLAKE3 read-back)',
+        doneRatio: (d, n) => `${d} / ${n} completed`,
+        overallProgress: 'Overall Progress',
+        etaLabel: 'ETA',
+        speedLabel: 'Speed',
+        etaDone: 'Completed',
+        etaPaused: 'Paused',
+        etaInterrupted: 'Interrupted — reconnect to resume',
+        etaEstimating: (s) => `Est. ~${s} total`,
+        etaRemaining: (s) => `~${s} remaining`,
+        dropBannerTitle: 'SMB connection interrupted — 16 MiB checkpoint saved',
+        dropBannerDesc: 'Destination files remain untouched. Reconnect SMB and resume to continue without re-sending completed bytes.',
+        techDetails: 'Technical Details (Journal)',
+        statusQueued: 'Queued',
+        statusCopying: 'Copying…',
+        statusStaged: 'Staged',
+        statusBackingUp: 'Backing up old…',
+        statusPublishing: 'Publishing…',
+        statusDone: 'Done',
+        statusInterrupted: 'Interrupted',
+
+        histReceipts: 'Receipts',
+        histTrash: (n) => `Trash (${n})`,
+        thBatch: 'Batch',
+        thDir: 'Direction',
+        thProfile: 'Profile',
+        thApplied: 'Applied / Held',
+        thSize: 'Size',
+        thVerify: 'Verify',
+        thTime: 'Time',
+        trashSummary: (n, gb) => `.mediasync-trash/ kept 30 days · ${n} items (${gb} GB)`,
+        emptyTrashBtn: 'Empty Trash…',
+        confirmEmpty: (n, gb) => `Permanently delete ${n} items (${gb} GB)?`,
+        cancel: 'Cancel',
+        confirm: 'Empty',
+        trashEmpty: 'Trash is empty',
+        restore: 'Restore',
+        restored: 'Restored',
+        daysLeft: (d) => `${d}d left`,
+
+        langTitle: 'Language',
+        langDesc: 'English by default; switch to Simplified Chinese anytime.',
+        strictTitle: 'Single BLAKE3 read-back after write',
+        strictDesc: 'Off by default for Finder-like SMB speed (~250 MB/s). When on, verifies once after rename (no double read-back).',
+        bulkTitle: 'Bulk delete confirmation',
+        bulkDesc: 'Requires confirmation when a batch removes ≥ 20 files or ≥ 10% of alive files in a profile.',
+        marginTitle: 'Transfer safety margin',
+        cloudTitle: 'Cloud index snapshots (Phase 3)',
+        cloudDesc: 'Uploads compressed .db.zst only to private R2. Zero media bytes leave your LAN.',
+        rebind: 'Change…',
+        exportPrefix: 'Export:',
+        detectNote: 'Online detection uses <code class="font-mono">NSWorkspace</code> mount events + <code class="font-mono">statfs</code> real SMB mount checks + <code class="font-mono">rootId</code> verification from <code class="font-mono">latest.json</code> / <code class="font-mono">.mediasync-root</code>. The top SEA/ATL switch is only for simulating travel in this prototype.',
+
+        tLoc: (l) => `Location: ${l}`,
+        tStrictOn: 'Strict single BLAKE3 read-back enabled',
+        tStrictOff: 'Fast Finder-like verify enabled',
+        tLang: (l) => l === 'en' ? 'Language switched to English' : '已切换为简体中文',
+        tCloud: 'Phase 3 planned — toggle is preview only',
+        tRebind: (k) => `Would open folder picker to rebind ${k}`,
+        tRefreshed: (s, p) => `Refreshed ${s} snapshot from ${p}`,
+        tImported: (s, p) => `Imported ${s} snapshot (${p})`,
+        tGroupOn: 'Grouped sidecar packing enabled',
+        tGroupOff: 'Grouped packing disabled (sidecars may pack alone)',
+        tPackDone: (n) => `Packed ${n} items · READY written`,
+        tApplyDone: 'All operations verified and committed',
+        tDrop: 'Simulated SMB drop — 16 MiB checkpoint saved',
+        tLocalDone: (loc) => `Renamed locally on ${loc} (0 B transfer)`,
+        tConflictDecided: (f, l) => `${f} → ${l}`,
+        tBulk: (s) => `Marked pending content conflicts as ${s}`,
+        tRestored: (p) => `Restored without overwrite: ${p}`,
+        tTrashEmptied: 'Trash emptied'
+      },
+      zh: {
+        allProfiles: '全部',
+        settings: '设置',
+        done: '完成',
+        tabGeneral: '通用',
+        tabProfiles: 'Profiles',
+        grpSync: '同步',
+        grpRecords: '记录',
+        nav_dashboard: '总览',
+        nav_conflicts: '冲突',
+        nav_prepare: '准备出发',
+        nav_apply: '执行',
+        nav_history: '历史与回收区',
+        captionLeft: 'MediaSync v1 仅索引相对路径、大小、mtime 与 BLAKE3-256，不解析作品/集数/编码信息。',
+        captionRight: '快捷键：<span class="kbd">⌘,</span> 设置 · <span class="kbd">⌘I</span> 导入快照 · 冲突页：<span class="kbd">↑</span> <span class="kbd">↓</span>，<span class="kbd">1</span>–<span class="kbd">4</span>',
+
+        connectedSub: (loc, other, strict) => `当前连接 ${loc} · 传输方向 ${loc} → ${other} · 校验：${strict ? '严格（发布后单次 BLAKE3 回读）' : '快速（类 Finder）'}`,
+        ctaApplyInbound: (f, t) => `执行到达批次 (${f} → ${t})`,
+        ctaPrepare: (f, t) => `准备出发 (${f} → ${t})`,
+        endpoints: '端点状态',
+        btnImportSnap: '导入快照…',
+        btnRefresh: '刷新',
+        btnImportShort: '导入…',
+        justNow: '刚刚',
+        importTitle: '导入快照…',
+        importDesc: '选择包含 Agent 导出的 <code class="font-mono">latest.json</code> 与 <code class="font-mono">.db.zst</code> 的本地目录，自动识别 profileId、side 与 rootId，无需手填 UUID。',
+        importSourceLabel: '模拟本地快照包',
+        importDetected: '自动识别信息',
+        importIntegrity: '校验结果',
+        importVerified: '已通过（BLAKE3-256 与 SQLite integrity_check）',
+        importBtn: '导入',
+        nasExportTitle: 'NAS 快照导出目录',
+        nasExportNote: '每台 NAS 仅配置一个共享导出根目录（对应容器 <code class="font-mono">/export</code>），所有 Profile 共用。留空时将自动降级为 Mac SMB 扫描。',
+        profilesSectionTitle: 'Profiles',
+        mediaFolderPrefix: '媒体:',
+        filesUnit: (c, sz) => `${c} 文件 · ${sz}`,
+        snapshotLabel: (ts) => `快照 ${ts}`,
+        smbOnline: 'SMB 在线',
+        offline: '离线',
+        smbWarnTitle: (n) => `SMB 兼容字符提示（${n}）`,
+        expand: '查看',
+        collapse: '收起',
+        transferFolder: '中转文件夹',
+        freeAvail: (gb, note) => `${gb} GB 可用 · ${note}`,
+        pendingTitle: '待办事项',
+        pendingConflicts: '冲突与目录改名',
+        pendingPrepare: (f, t) => `准备出发（${f} → ${t}）`,
+        pendingApply: (id) => `待应用批次（${id}）`,
+        itemsCount: (n) => `${n} 项 →`,
+        selectedSize: (gb) => `已选 ${gb} GB →`,
+        opsCount: (n) => `${n} 条操作 →`,
+
+        dirLabel: (f, t) => `方向 <strong class="text-[var(--foreground)]">${f} → ${t}</strong> · 按相对路径勾选与调整优先级`,
+        groupToggle: '同目录伴随文件成组打包',
+        colPath: '相对路径',
+        colSize: '文件数 / 大小',
+        colStatus: '状态',
+        colOrder: '顺序',
+        stPacked: '本趟',
+        stOrphan: '仅伴随文件',
+        stDeferred: '延期',
+        stSkip: '跳过',
+        tagAdd: '+ 新增',
+        tagReplace: '~ 替换',
+        tagRemove: '- 删除',
+        budgetLabel: '预算',
+        selectedRatio: (u, a) => `已选 ${u} / ${a} GB`,
+        btnSimTravel: (other) => `切至 ${other} 模拟接收`,
+        btnPack: (n) => `打包至中转目录 (${n})`,
+        btnPacking: (p) => `打包中… ${p}%`,
+
+        fltPending: (n) => `待处理 (${n})`,
+        fltResolved: '已决定',
+        fltAll: '全部',
+        noPendingConflicts: '所有冲突已处理完毕',
+        noMatch: '暂无匹配项',
+        noPendingTitle: '没有待处理的冲突',
+        noPendingDesc: '切换筛选查看已决定项，或前往「准备出发」。',
+        bulk: '批量',
+        bulkSEA: '全部选 SEA',
+        bulkATL: '全部选 ATL',
+        colField: '字段',
+        fieldPath: '相对路径',
+        fieldSize: '文件大小',
+        fieldMtime: '修改时间',
+        fieldHash: 'BLAKE3',
+        baseLabel: '共同基线 (Base):',
+        baseNone: '无共同基线（首次盘点，自动删除 = 0）',
+        decidedPrefix: '已选：',
+        btnKeepSEA: '保留 SEA',
+        btnKeepATL: '保留 ATL',
+        btnPathSEA: '统一到 SEA 路径',
+        btnPathATL: '统一到 ATL 路径',
+        btnKeepBoth: '保留两份',
+        btnSkip: '跳过',
+        btnSyncDel: '同步删除',
+        btnConfirmMerge: '确认两步合并',
+        btnExecLocal: (loc) => `在 ${loc} 本端立即改名 (Local Plan · 0 B)`,
+        localDone: (loc) => `已完成：已在 ${loc} 本端就地改名（0 B 中转）。`,
+        prevKeepBoth: (p1, p2) => `结果预览：主路径保留 <code class="font-mono">${p1}</code>，另一份重命名为 <code class="font-mono">${p2}</code>。`,
+        prevMerge: (a, s) => `执行顺序：① ATL 本端就地改名 <code class="font-mono">${a} → ${s}</code>；② 跨端替换 SEA 同路径文件。`,
+        prevDel: (p) => `结果预览：将 ATL 侧 <code class="font-mono">${p}</code> 移入 <code class="font-mono">.mediasync-trash/</code>（保留 30 天）。`,
+        prevWin: (p, sz, h) => `结果预览：两端最终统一为 <code class="font-mono">${p}</code>（${sz} · ${h}）。`,
+        prevSkip: '结果预览：本次跳过，不修改两侧文件。',
+        prevLocalMove: (loc, p) => `结果预览：将通过 Local Plan 在 <strong>${loc}</strong> 就地改名为 <code class="font-mono">${p}</code>（0 B 中转）。`,
+        prevCrossMove: (p) => `结果预览：作为无载荷 MOVE 随下次出发在对端统一为 <code class="font-mono">${p}</code>。`,
+        prevBothDir: '结果预览：两侧保留各自原有路径，不移动、不删除。',
+
+        applyTitle: '执行',
+        btnStart: '开始执行',
+        btnSimDrop: '模拟 SMB 断流',
+        btnPause: '暂停',
+        btnResume16: '从 16 MiB 断点续传',
+        btnContinue: '继续',
+        btnReset: '重置演示',
+        verifyFast: '快速校验（流式哈希 + 写后核对大小）',
+        verifyStrict: '严格校验（发布后单次 BLAKE3 回读）',
+        doneRatio: (d, n) => `${d} / ${n} 已完成`,
+        overallProgress: '总体进度',
+        etaLabel: '剩余时间',
+        speedLabel: '速率',
+        etaDone: '已完成',
+        etaPaused: '已暂停',
+        etaInterrupted: '已中断 — 重连后继续',
+        etaEstimating: (s) => `预计约 ${s}`,
+        etaRemaining: (s) => `约剩 ${s}`,
+        dropBannerTitle: 'SMB 连接中断 — 已保存 16 MiB 检查点',
+        dropBannerDesc: '正式路径文件未受影响。重连 SMB 后点击续传即可从断点继续写入，不重传已完成字节。',
+        techDetails: '技术详情（Journal 状态码）',
+        statusQueued: '排队中',
+        statusCopying: '传输中…',
+        statusStaged: '暂存完成',
+        statusBackingUp: '移入回收区…',
+        statusPublishing: '发布中…',
+        statusDone: '已完成',
+        statusInterrupted: '已中断',
+
+        histReceipts: '历史回执',
+        histTrash: (n) => `回收区 (${n})`,
+        thBatch: '批次',
+        thDir: '方向',
+        thProfile: 'Profile',
+        thApplied: '已应用 / 挂起',
+        thSize: '总量',
+        thVerify: '校验',
+        thTime: '时间',
+        trashSummary: (n, gb) => `.mediasync-trash/ 默认保留 30 天 · 共 ${n} 项（${gb} GB）`,
+        emptyTrashBtn: '清空回收区…',
+        confirmEmpty: (n, gb) => `确认永久删除 ${n} 项（${gb} GB）？`,
+        cancel: '取消',
+        confirm: '确认清空',
+        trashEmpty: '回收区为空',
+        restore: '无覆盖还原',
+        restored: '已还原',
+        daysLeft: (d) => `剩余 ${d} 天`,
+
+        langTitle: '界面语言',
+        langDesc: '默认英文，可随时切换为简体中文。',
+        strictTitle: '发布后执行单次 BLAKE3 回读校验',
+        strictDesc: '默认关闭以保持接近 Finder 的写入速度；开启后在 rename 完成执行单次完整回读。',
+        bulkTitle: '大批量删除二次确认',
+        bulkDesc: '单 Profile 单批回收 ≥ 20 个文件或 ≥ 存活文件 10% 时弹窗确认。',
+        marginTitle: '中转安全余量',
+        cloudTitle: '云端索引快照（Phase 3 规划中）',
+        cloudDesc: '仅上传压缩 .db.zst 至私有 R2，零媒体字节上云。',
+        rebind: '重新选择…',
+        exportPrefix: '导出:',
+        detectNote: '在线探测方式：通过 <code class="font-mono">NSWorkspace</code> 监听挂载变化 + <code class="font-mono">statfs</code> 核验真实 SMB 挂载 + 比对 <code class="font-mono">latest.json</code> 或 <code class="font-mono">.mediasync-root</code> 中的 <code class="font-mono">rootId</code> 自动识别 SEA / ATL 在线状态（顶部 SEA / ATL 切换器仅用于本原型演示）。',
+
+        tLoc: (l) => `当前位置：${l}`,
+        tStrictOn: '已开启单次 BLAKE3 回读校验',
+        tStrictOff: '已恢复快速校验',
+        tLang: (l) => l === 'en' ? 'Language switched to English' : '已切换为简体中文',
+        tCloud: 'Phase 3 规划中，当前仅预览开关',
+        tRebind: (k) => `将打开目录选择器以重新绑定 ${k}`,
+        tRefreshed: (s, p) => `已从 ${p} 刷新 ${s} 快照`,
+        tImported: (s, p) => `已导入 ${s} 快照（${p}）`,
+        tGroupOn: '成组打包已开启',
+        tGroupOff: '已关闭成组打包（可能单独装入伴随文件）',
+        tPackDone: (n) => `打包完成：已发布 READY（${n} 项）`,
+        tApplyDone: '全部操作已核验提交',
+        tDrop: '已模拟断流，16 MiB 检查点已保存',
+        tLocalDone: (loc) => `已在 ${loc} 本端就地改名（0 B 中转）`,
+        tConflictDecided: (f, l) => `${f} → ${l}`,
+        tBulk: (s) => `已将待处理内容冲突批量设为 ${s}`,
+        tRestored: (p) => `已无覆盖还原：${p}`,
+        tTrashEmptied: '回收区已清空'
+      }
+    };
+
+    const state = {
+      lang: 'en', // English by default; switchable in Settings (⌘,)
+      location: 'SEA',
+      profileFilter: 'ALL',
+      activeView: 'dashboard',
+      sidebarOpen: true,
+      settingsOpen: false,
+      settingsTab: 'general',
+      importOpen: false,
+      importTargetSide: 'ATL',
+      endpoints: {
+        SEA: { name: 'Seattle (SEA)', spec: 'UGREEN DH4300 Plus · linux/arm64', exportDir: '/Volumes/docker/mediasync/export', snapshotTime: '2026-12-26 00:58', files: '14,820', size: '14.2 TB' },
+        ATL: { name: 'Atlanta (ATL)', spec: 'TrueNAS SCALE 25.10.10 · linux/amd64', exportDir: '/Volumes/mediasync-export', snapshotTime: '2026-12-25 22:14', files: '14,610', size: '13.9 TB' }
+      },
+      historyTab: 'receipts',
+      strictVerify: false,
+      cloudPreview: false,
+      groupedPacking: true,
+      smbWarnOpen: { SEA: false, ATL: false },
+      journalExpanded: false,
+      budgetGB: 120,
+      selectedFolderId: 't7',
+      conflictFilter: 'PENDING',
+      selectedConflictId: 'c1',
+
+      transferFolders: [
+        { id: 't7', name: '/Volumes/Samsung-T7/TripSync', folderId: '8f3c2a1e-4b90-4d11-9a22-6e10c54d8a01', freeGB: 420, noteEn: 'External SSD subfolder · non-empty', noteZh: '外接 SSD 子目录 · 非空', isLan: false, defaultBudget: 120 },
+        { id: 'mac', name: '~/Documents/MediaTransfer', folderId: '2c7b19d4-8e21-4a03-b815-1d90f42e7c22', freeGB: 120, noteEn: 'Mac local folder · non-empty', noteZh: 'Mac 内置盘目录 · 非空', isLan: false, defaultBudget: 80 },
+        { id: 'lan', name: '/Volumes/LAN-Share/Staging', folderId: '5a1d90c8-7f44-4c66-8d31-9b02e63a1f33', freeGB: 800, noteEn: 'LAN share · verify access on arrival', noteZh: '局域网共享 · 抵达后需可达', isLan: true, defaultBudget: 240 }
+      ],
+
+      smbWarnings: [
+        { side: 'SEA', path: 'K: Return of Kings/ep?.mkv', detailEn: 'Reserved SMB chars : and ?', detailZh: '含保留字符 : 与 ?' },
+        { side: 'ATL', path: 'OVA/extra ', detailEn: 'Trailing space in segment', detailZh: '路径段末尾含空格' }
+      ],
+
+      tree: [
+        {
+          id: 'n_tv', profile: 'Media', path: 'TV版', expanded: true, selected: true,
+          children: [
+            {
+              id: 'n_jjk', profile: 'Media', path: 'TV版/咒术回战', expanded: false, selected: true,
+              mainGB: 28.4, sidecarGB: 0.6, fileCount: 48, dedupGB: 0.0, changeType: 'ADD',
+              children: [
+                { id: 'n_jjk_s1', profile: 'Media', path: 'TV版/咒术回战/咒术回战 S1/咒术回战 （2024） S01E01.mkv', fileCount: 1, mainGB: 1.18, sidecarGB: 0, isFile: true, selected: true },
+                { id: 'n_jjk_s1a', profile: 'Media', path: 'TV版/咒术回战/咒术回战 S1/咒术回战 （2024） S01E01.ass', fileCount: 1, mainGB: 0, sidecarGB: 0.01, isFile: true, selected: true },
+                { id: 'n_jjk_s1n', profile: 'Media', path: 'TV版/咒术回战/咒术回战 S1/咒术回战 （2024） S01E01.nfo', fileCount: 1, mainGB: 0, sidecarGB: 0.01, isFile: true, selected: true }
+              ]
+            },
+            {
+              id: 'n_frieren', profile: 'Media', path: 'TV版/dir_02', expanded: false, selected: true,
+              mainGB: 34.2, sidecarGB: 0.9, fileCount: 56, dedupGB: 1.2, changeType: 'REPLACE',
+              children: [
+                { id: 'n_fr_1', profile: 'Media', path: 'TV版/dir_02/S01E01.mkv', fileCount: 1, mainGB: 1.24, sidecarGB: 0, isFile: true, selected: true },
+                { id: 'n_fr_2', profile: 'Media', path: 'TV版/dir_02/S01E01.ass', fileCount: 1, mainGB: 0, sidecarGB: 0.02, isFile: true, selected: true }
+              ]
+            },
+            {
+              id: 'n_aot', profile: 'Media', path: 'TV版/dir_03', expanded: false, selected: true,
+              mainGB: 42.6, sidecarGB: 0.5, fileCount: 32, dedupGB: 1.2, changeType: 'REMOVE',
+              children: [
+                { id: 'n_aot_1', profile: 'Media', path: 'TV版/dir_03/ep_01.mkv', fileCount: 1, mainGB: 2.66, sidecarGB: 0, isFile: true, selected: true }
+              ]
+            }
+          ]
+        },
+        {
+          id: 'n_mov', profile: 'Media', path: 'Movies/archive_2025', expanded: false, selected: true,
+          mainGB: 96.0, sidecarGB: 0.3, fileCount: 14, dedupGB: 0.0, changeType: 'ADD',
+          children: [
+            { id: 'n_mov_1', profile: 'Media', path: 'Movies/archive_2025/film_01.mkv', fileCount: 1, mainGB: 32.4, sidecarGB: 0, isFile: true, selected: true },
+            { id: 'n_mov_2', profile: 'Media', path: 'Movies/archive_2025/film_02.mkv', fileCount: 1, mainGB: 31.8, sidecarGB: 0, isFile: true, selected: true }
+          ]
+        },
+        {
+          id: 'n_manga', profile: 'Manga', path: 'series_01', expanded: false, selected: true,
+          mainGB: 6.8, sidecarGB: 0.2, fileCount: 4210, dedupGB: 0.0, changeType: 'ADD',
+          children: [
+            { id: 'n_mg_1', profile: 'Manga', path: 'series_01/vol_01/001.jpg', fileCount: 1, mainGB: 0.01, sidecarGB: 0, isFile: true, selected: true },
+            { id: 'n_mg_2', profile: 'Manga', path: 'series_01/vol_01/002.jpg', fileCount: 1, mainGB: 0.01, sidecarGB: 0, isFile: true, selected: true }
+          ]
+        }
+      ],
+
+      packing: false,
+      packProgress: 0,
+      packTimer: null,
+
+      readyBatch: {
+        batchId: 'b-20261226-01',
+        fromSide: 'SEA',
+        toSide: 'ATL',
+        folderPath: '/Volumes/Samsung-T7/TripSync',
+        items: [
+          { id: 'op1', op: 'CREATE', path: 'TV版/dir_02/S01E01.mkv', sizeGB: 1.24, stage: 'STAGED', progressMiB: 0, totalMiB: 1270 },
+          { id: 'op2', op: 'REPLACE', path: 'TV版/咒术回战/咒术回战 S1/咒术回战 （2024） S01E01.mkv', sizeGB: 1.48, stage: 'STAGED', progressMiB: 0, totalMiB: 1516 },
+          { id: 'op3', op: 'MOVE', path: 'TV版/dir_03/ep_01.mkv', sizeGB: 0, stage: 'STAGED', progressMiB: 0, totalMiB: 0 },
+          { id: 'op4', op: 'REMOVE', path: 'TV版/old_dir/sample.mkv', sizeGB: 0, stage: 'STAGED', progressMiB: 0, totalMiB: 0 }
+        ]
+      },
+      applyState: 'idle',
+      applyOpIdx: 0,
+      applyStageIdx: 0,
+      applyTimer: null,
+
+      conflicts: [
+        {
+          id: 'c1', profile: 'Media', kind: 'CONTENT',
+          labelEn: 'Content differs', labelZh: '内容不同',
+          filename: 'S01E19.mkv', dir: 'TV版/dir_01',
+          expEn: 'Same relative path on both sides, but both diverged from Base. Pick which version to keep.',
+          expZh: '两侧路径相同，但内容均与共同基线不同。请手动选择保留版本。',
+          base: { path: 'TV版/dir_01/S01E19.mkv', size: '1.10 GB', mtime: '2026-11-12 08:15', hash: '3a91c0d2' },
+          sea: { path: 'TV版/dir_01/S01E19.mkv', size: '1.42 GB', mtime: '2026-12-24 21:04', hash: '6437b3ac' },
+          atl: { path: 'TV版/dir_01/S01E19.mkv', size: '2.18 GB', mtime: '2026-12-25 14:33', hash: '87b86a9f' },
+          resolution: null, resLabel: ''
+        },
+        {
+          id: 'c2', profile: 'Media', kind: 'DELETE_EDIT',
+          labelEn: 'Delete vs modify', labelZh: '删改冲突',
+          filename: 'SP01.mkv', dir: 'TV版/dir_04',
+          expEn: 'SEA full scan confirmed this file is absent, while ATL modified its contents.',
+          expZh: 'SEA 完整扫描确认该文件缺失，而 ATL 的文件内容已变更。',
+          base: { path: 'TV版/dir_04/SP01.mkv', size: '1.05 GB', mtime: '2026-10-08 19:20', hash: '1f2a99b0' },
+          sea: { path: '(ABSENT)', size: '—', mtime: '—', hash: 'ABSENT' },
+          atl: { path: 'TV版/dir_04/SP01.mkv', size: '1.35 GB', mtime: '2026-12-25 09:41', hash: 'd4e812fa' },
+          resolution: null, resLabel: ''
+        },
+        {
+          id: 'c3', profile: 'Media', kind: 'TWO_STEP_MERGE',
+          labelEn: 'Path + content', labelZh: '路径+内容合并',
+          filename: 'E01.mkv', dir: 'TV版/dir_05',
+          expEn: 'SEA only changed the path (content unchanged); ATL only changed content (path unchanged). Ready for 2-step merge.',
+          expZh: 'SEA 仅修改了路径（内容未变），ATL 仅修改了内容（路径未变），可按两步合并。',
+          base: { path: 'TV版/dir_05/E01.mkv', size: '1.12 GB', mtime: '2026-09-30 12:00', hash: 'b7a12c34' },
+          sea: { path: 'TV版/dir_05/sub/E01.mkv', size: '1.12 GB', mtime: '2026-12-22 18:10', hash: 'b7a12c34' },
+          atl: { path: 'TV版/dir_05/E01.mkv', size: '1.56 GB', mtime: '2026-12-25 16:02', hash: '99f0ab11' },
+          resolution: null, resLabel: ''
+        },
+        {
+          id: 'c4', profile: 'Media', kind: 'CONTENT',
+          labelEn: 'Content differs', labelZh: '内容不同',
+          filename: 'cover.jpg', dir: 'TV版/dir_01',
+          expEn: 'Same relative path on both sides, different file bytes.',
+          expZh: '两侧路径相同，但文件内容与共同基线不同。',
+          base: { path: 'TV版/dir_01/cover.jpg', size: '412 KB', mtime: '2026-11-12 08:15', hash: '0c44e9a1' },
+          sea: { path: 'TV版/dir_01/cover.jpg', size: '684 KB', mtime: '2026-12-24 21:05', hash: 'aa19d2f0' },
+          atl: { path: 'TV版/dir_01/cover.jpg', size: '518 KB', mtime: '2026-12-25 14:36', hash: '72bf8813' },
+          resolution: null, resLabel: ''
+        },
+        {
+          id: 'c5', profile: 'Manga', kind: 'CONTENT',
+          labelEn: 'Content differs', labelZh: '内容不同',
+          filename: '014.jpg', dir: 'series_01/vol_02',
+          expEn: 'Same relative path on both sides, different BLAKE3 digest.',
+          expZh: '两侧相对路径相同，但字节摘要不一致。',
+          base: { path: 'series_01/vol_02/014.jpg', size: '1.21 MB', mtime: '2026-11-01 10:00', hash: '5510ab92' },
+          sea: { path: 'series_01/vol_02/014.jpg', size: '1.94 MB', mtime: '2026-12-20 11:22', hash: '9e02f31a' },
+          atl: { path: 'series_01/vol_02/014.jpg', size: '1.38 MB', mtime: '2026-12-23 07:55', hash: '4b71cc08' },
+          resolution: null, resLabel: ''
+        },
+        {
+          id: 'c6', profile: 'Media', kind: 'PATH_MATCH',
+          labelEn: 'Folder rename', labelZh: '目录改名',
+          filename: 'season_1', dir: 'TV版/dir_A',
+          expEn: '48 files share identical BLAKE3 digests under different paths. Unify paths to avoid copying 28.4 GB.',
+          expZh: '目录内 48 个文件的 BLAKE3 完全一致，仅相对路径不同。选择统一路径可避免重复搬运。',
+          base: { path: '', size: '48 files · 28.4 GB', mtime: '—', hash: 'BLAKE3 100% match' },
+          sea: { path: 'TV版/dir_A/season_1', size: '28.4 GB (48)', mtime: '—', hash: '100% match' },
+          atl: { path: 'TV版/dir_A_renamed/season_1', size: '28.4 GB (48)', mtime: '—', hash: '100% match' },
+          resolution: null, resLabel: '', executedLocal: false
+        },
+        {
+          id: 'c7', profile: 'Media', kind: 'PATH_MATCH',
+          labelEn: 'Folder rename', labelZh: '目录改名',
+          filename: 'part_final', dir: 'TV版/show_B',
+          expEn: '32 files share identical BLAKE3 digests under different paths. Unify paths to avoid copying 42.6 GB.',
+          expZh: '目录内 32 个文件的 BLAKE3 完全一致，仅相对路径不同。选择统一路径可避免重复搬运。',
+          base: { path: '', size: '32 files · 42.6 GB', mtime: '—', hash: 'BLAKE3 100% match' },
+          sea: { path: 'TV版/show_B/part_final', size: '42.6 GB (32)', mtime: '—', hash: '100% match' },
+          atl: { path: 'TV版/show_B_en/part_final', size: '42.6 GB (32)', mtime: '—', hash: '100% match' },
+          resolution: null, resLabel: '', executedLocal: false
+        }
+      ],
+
+      history: [
+        { batchId: 'b-20261220-01', dir: 'ATL → SEA', profile: 'Media', applied: 18, held: 0, totalGB: 24.6, modeKey: 'fast', time: '2026-12-20 19:42' },
+        { batchId: 'b-20261212-02', dir: 'SEA → ATL', profile: 'Media', applied: 42, held: 1, totalGB: 58.1, modeKey: 'strict', time: '2026-12-12 22:15' },
+        { batchId: 'b-20261201-01', dir: 'SEA → ATL', profile: 'Manga', applied: 312, held: 0, totalGB: 1.4, modeKey: 'fast', time: '2026-12-01 11:08' }
+      ],
+
+      trash: [
+        { id: 't1', profile: 'Media', path: 'TV版/咒术回战/咒术回战 S1/咒术回战 （2024） S01E01.mkv', reason: 'REPLACE', sizeGB: 1.18, daysLeft: 29, restored: false },
+        { id: 't2', profile: 'Media', path: 'TV版/old_dir/sample.mkv', reason: 'REMOVE', sizeGB: 0.42, daysLeft: 24, restored: false },
+        { id: 't3', profile: 'Manga', path: 'series_01/vol_02/004.jpg', reason: 'REPLACE', sizeGB: 0.01, daysLeft: 18, restored: false }
+      ],
+      confirmEmptyTrash: false
+    };
+
+    const STAGES = ['STAGED', 'INTENT', 'TEMP_OK', 'OLD_SAFE', 'PUBLISHED', 'COMMITTED'];
+
+    const NAV_GROUPS = [
+      {
+        titleKey: 'grpSync',
+        items: [
+          { id: 'dashboard', icon: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>' },
+          { id: 'conflicts', icon: '<circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>', badgeFn: () => pendingConflictsCount(), warn: true },
+          { id: 'prepare', icon: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>' },
+          { id: 'apply', icon: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>' }
+        ]
+      },
+      {
+        titleKey: 'grpRecords',
+        items: [
+          { id: 'history', icon: '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/>' }
+        ]
+      }
+    ];
+
+    // ---------- Helpers ----------
+    const tr = (key, ...args) => {
+      const val = I18N[state.lang][key];
+      return typeof val === 'function' ? val(...args) : (val ?? key);
+    };
+    const esc = s => String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[m]));
+    const otherSide = () => state.location === 'SEA' ? 'ATL' : 'SEA';
+    const matchProfile = p => state.profileFilter === 'ALL' || state.profileFilter === p;
+    const currentFolder = () => state.transferFolders.find(f => f.id === state.selectedFolderId);
+    const pendingConflictsCount = () => state.conflicts.filter(c => !c.resolution && matchProfile(c.profile)).length;
+    const dot = (colorVar) => `<span class="inline-block w-2 h-2 rounded-full shrink-0" style="background: var(${colorVar});"></span>`;
+    const formatEta = (sec) => {
+      const s = Math.max(0, Math.round(sec));
+      if (s < 60) return `${s}s`;
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return r > 0 ? `${m}m ${r}s` : `${m}m`;
+    };
+
+    function humanStage(code) {
+      switch (code) {
+        case 'STAGED': return tr('statusQueued');
+        case 'INTENT': return tr('statusCopying');
+        case 'TEMP_OK': return tr('statusStaged');
+        case 'OLD_SAFE': return tr('statusBackingUp');
+        case 'PUBLISHED': return tr('statusPublishing');
+        case 'COMMITTED': return tr('statusDone');
+        case 'INTERRUPTED': return tr('statusInterrupted');
+        default: return code;
+      }
+    }
+
+    let toastTimer = null;
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toastInner').textContent = msg;
+      el.classList.remove('opacity-0');
+      el.classList.add('opacity-100');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100');
+        el.classList.add('opacity-0');
+      }, 2200);
+    }
+
+    function getBundles() {
+      const out = [];
+      for (const node of state.tree) {
+        if (node.id === 'n_tv') {
+          for (const ch of node.children) if (matchProfile(ch.profile)) out.push(ch);
+        } else {
+          if (matchProfile(node.profile)) out.push(node);
+        }
+      }
+      return out;
+    }
+
+    function computePackingPlan() {
+      const marginGB = Math.min(1.0, Math.max(0.064, state.budgetGB * 0.01));
+      const usableGB = Math.max(0, state.budgetGB - marginGB);
+      let usedGB = 0, dedupSaved = 0;
+      const statusMap = {};
+      for (const b of getBundles()) {
+        const need = Math.max(0, b.mainGB + b.sidecarGB - b.dedupGB);
+        if (!b.selected) { statusMap[b.id] = { code: 'EXCLUDED', gb: 0 }; continue; }
+        if (usedGB + need <= usableGB) {
+          usedGB += need;
+          dedupSaved += b.dedupGB;
+          statusMap[b.id] = { code: 'PACKED', gb: need };
+        } else if (!state.groupedPacking && usedGB + b.sidecarGB <= usableGB) {
+          usedGB += b.sidecarGB;
+          statusMap[b.id] = { code: 'ORPHAN', gb: b.sidecarGB };
+        } else {
+          statusMap[b.id] = { code: 'DEFERRED', gb: 0 };
+        }
+      }
+      return { marginGB, usableGB, usedGB, dedupSaved, remainGB: Math.max(0, usableGB - usedGB), statusMap };
+    }
+
+    // ---------- Chrome ----------
+    function renderChrome() {
+      document.documentElement.lang = state.lang === 'zh' ? 'zh-CN' : 'en';
+      document.getElementById('toolbarTitle').textContent = tr('nav_' + state.activeView);
+      document.getElementById('settingsBtnLabel').textContent = tr('settings');
+      document.getElementById('btnCloseSettings').textContent = tr('done');
+      document.getElementById('stabGeneral').textContent = tr('tabGeneral');
+      document.getElementById('stabProfiles').textContent = tr('tabProfiles');
+
+      const pf = document.getElementById('profileFilter');
+      pf.innerHTML = `<option value="ALL">${tr('allProfiles')}</option><option value="Media">Media</option><option value="Manga">Manga</option>`;
+      pf.value = state.profileFilter;
+
+      const seaBtn = document.getElementById('locSEA');
+      const atlBtn = document.getElementById('locATL');
+      const act = 'bg-[var(--primary)] text-[var(--primary-foreground)]';
+      const inact = 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]';
+      seaBtn.className = `h-full px-2.5 rounded font-medium transition-colors cursor-pointer whitespace-nowrap ${state.location === 'SEA' ? act : inact}`;
+      atlBtn.className = `h-full px-2.5 rounded font-medium transition-colors cursor-pointer whitespace-nowrap ${state.location === 'ATL' ? act : inact}`;
+
+      const sidebar = document.getElementById('sidebar');
+      if (state.sidebarOpen) {
+        sidebar.classList.remove('md:hidden');
+        sidebar.classList.add('md:flex');
+      } else {
+        sidebar.classList.remove('md:flex');
+        sidebar.classList.add('md:hidden');
+      }
+
+      document.getElementById('desktopNav').innerHTML = NAV_GROUPS.map(g => `
+        <div>
+          <div class="px-2.5 pb-1 text-xs font-medium text-[var(--muted-foreground)]">${tr(g.titleKey)}</div>
+          <div class="space-y-0.5">
+            ${g.items.map(it => {
+              const isAct = state.activeView === it.id;
+              const cnt = it.badgeFn ? it.badgeFn() : 0;
+              return `
+                <button type="button" data-nav="${it.id}" class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${isAct ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--foreground)] hover:bg-[var(--card)]'}">
+                  <span class="flex items-center gap-2 min-w-0">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 opacity-85">${it.icon}</svg>
+                    <span class="truncate">${tr('nav_' + it.id)}</span>
+                  </span>
+                  ${cnt > 0 ? `<span class="tabular-nums text-xs ${isAct ? 'opacity-90' : (it.warn ? 'text-[var(--warning)] font-semibold' : 'text-[var(--muted-foreground)]')}">${cnt}</span>` : ''}
+                </button>`;
+            }).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      const allItems = NAV_GROUPS.flatMap(g => g.items);
+      document.getElementById('mobileNav').innerHTML = allItems.map(it => {
+        const isAct = state.activeView === it.id;
+        const cnt = it.badgeFn ? it.badgeFn() : 0;
+        return `<button type="button" data-nav="${it.id}" class="shrink-0 px-3 py-1 rounded-md font-medium cursor-pointer whitespace-nowrap ${isAct ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}">${tr('nav_' + it.id)}${cnt > 0 ? ` · ${cnt}` : ''}</button>`;
+      }).join('');
+
+      document.getElementById('footerCaption').innerHTML = `<span>${tr('captionLeft')}</span><span>${tr('captionRight')}</span>`;
+
+      document.querySelectorAll('[data-nav]').forEach(btn => {
+        btn.onclick = () => { state.activeView = btn.dataset.nav; render(); };
+      });
+    }
+
+    // ---------- View 1: Overview ----------
+    function renderDashboard() {
+      const seaOn = state.location === 'SEA';
+      const atlOn = state.location === 'ATL';
+      const f = currentFolder();
+      const pendingC = pendingConflictsCount();
+      const plan = computePackingPlan();
+
+      const hasInbound = state.readyBatch && state.readyBatch.toSide === state.location && state.applyState !== 'done';
+      const primaryCta = hasInbound
+        ? `<button type="button" data-goto="apply" class="px-4 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium cursor-pointer hover:opacity-90">${tr('ctaApplyInbound', state.readyBatch.fromSide, state.readyBatch.toSide)}</button>`
+        : `<button type="button" data-goto="prepare" class="px-4 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium cursor-pointer hover:opacity-90">${tr('ctaPrepare', state.location, otherSide())}</button>`;
+
+      const renderEndpoint = (side, online) => {
+        const ep = state.endpoints[side];
+        const warns = state.smbWarnings.filter(w => w.side === side);
+        const open = !!state.smbWarnOpen[side];
+        const actionBtn = online
+          ? `<button type="button" data-refresh-ep="${side}" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] hover:bg-[var(--secondary)] cursor-pointer whitespace-nowrap">${tr('btnRefresh')}</button>`
+          : `<button type="button" data-import-ep="${side}" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] hover:bg-[var(--secondary)] cursor-pointer whitespace-nowrap">${tr('btnImportShort')}</button>`;
+        return `
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 text-xs">
+              <div class="flex items-center gap-2.5 min-w-0">
+                ${dot(online ? '--success' : '--muted-foreground')}
+                <div>
+                  <div class="font-medium text-sm">${ep.name}</div>
+                  <div class="text-[var(--muted-foreground)]">${ep.spec}</div>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-4 tabular-nums">
+                <div class="text-right">
+                  <div class="font-medium">${tr('filesUnit', ep.files, ep.size)}</div>
+                  <div class="text-[var(--muted-foreground)]">${tr('snapshotLabel', ep.snapshotTime)}</div>
+                </div>
+                <div class="w-20 text-right ${online ? 'text-[var(--success)] font-medium' : 'text-[var(--muted-foreground)]'}">${online ? tr('smbOnline') : tr('offline')}</div>
+                ${actionBtn}
+              </div>
+            </div>
+            ${warns.length > 0 ? `
+              <div class="border-t border-[var(--border)] bg-[var(--content)] text-xs">
+                <button type="button" data-toggle-smb="${side}" class="w-full flex items-center justify-between px-4 py-2 text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer text-left">
+                  <span class="flex items-center gap-2">${dot('--warning')}<span>${tr('smbWarnTitle', warns.length)}</span></span>
+                  <span>${open ? tr('collapse') : tr('expand')}</span>
+                </button>
+                ${open ? `
+                  <div class="divide-y divide-[var(--border)] border-t border-[var(--border)] bg-[var(--card)]">
+                    ${warns.map(w => `
+                      <div class="px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+                        <span class="font-mono break-all">${esc(w.path)}</span>
+                        <span class="text-[var(--muted-foreground)]">${esc(state.lang === 'zh' ? w.detailZh : w.detailEn)}</span>
+                      </div>
+                    `).join('')}
+                  </div>
+                ` : ''}
+              </div>
+            ` : ''}
+          </div>`;
+      };
+
+      return `
+        <div class="p-5 sm:p-7 max-w-[920px] space-y-8">
+          <div class="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h1 class="text-xl font-semibold tracking-tight">Seattle ↔ Atlanta</h1>
+              <p class="text-xs text-[var(--muted-foreground)] mt-1">${tr('connectedSub', state.location, otherSide(), state.strictVerify)}</p>
+            </div>
+            <div>${primaryCta}</div>
+          </div>
+
+          <section class="border-t border-[var(--border)]">
+            <div class="flex items-center justify-between gap-2 py-2.5">
+              <div class="text-xs font-medium text-[var(--muted-foreground)]">${tr('endpoints')}</div>
+              <button id="btnOpenImport" type="button" class="inline-flex items-center gap-1.5 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">
+                <span>${tr('btnImportSnap')}</span>
+                <span class="kbd">⌘I</span>
+              </button>
+            </div>
+            <div class="divide-y divide-[var(--border)] border-y border-[var(--border)] bg-[var(--card)] rounded-lg overflow-hidden">
+              ${renderEndpoint('SEA', seaOn)}
+              ${renderEndpoint('ATL', atlOn)}
+            </div>
+          </section>
+
+          <section class="space-y-2">
+            <div class="text-xs font-medium text-[var(--muted-foreground)]">${tr('transferFolder')}</div>
+            <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs">
+              <div class="min-w-0">
+                <div class="font-mono font-medium break-all">${esc(f.name)}</div>
+                <div class="text-[var(--muted-foreground)] mt-0.5 tabular-nums">${tr('freeAvail', f.freeGB, state.lang === 'zh' ? f.noteZh : f.noteEn)}</div>
+              </div>
+              <select id="folderSelect" class="h-7 rounded-md border border-[var(--border)] bg-[var(--content)] px-2 text-xs cursor-pointer">
+                ${state.transferFolders.map(tf => `<option value="${tf.id}" ${tf.id === state.selectedFolderId ? 'selected' : ''}>${esc(tf.name)}</option>`).join('')}
+              </select>
+            </div>
+          </section>
+
+          <section class="space-y-2">
+            <div class="text-xs font-medium text-[var(--muted-foreground)]">${tr('pendingTitle')}</div>
+            <div class="divide-y divide-[var(--border)] rounded-lg border border-[var(--border)] bg-[var(--card)] overflow-hidden text-xs">
+              <button type="button" data-goto="conflicts" class="w-full flex items-center justify-between px-4 py-3 hover:bg-[var(--content)] transition-colors cursor-pointer text-left">
+                <span class="flex items-center gap-2.5">${dot(pendingC > 0 ? '--warning' : '--success')}<span>${tr('pendingConflicts')}</span></span>
+                <span class="tabular-nums text-[var(--muted-foreground)]">${tr('itemsCount', pendingC)}</span>
+              </button>
+              <button type="button" data-goto="prepare" class="w-full flex items-center justify-between px-4 py-3 hover:bg-[var(--content)] transition-colors cursor-pointer text-left">
+                <span class="flex items-center gap-2.5">${dot('--primary')}<span>${tr('pendingPrepare', state.location, otherSide())}</span></span>
+                <span class="tabular-nums text-[var(--muted-foreground)]">${tr('selectedSize', plan.usedGB.toFixed(1))}</span>
+              </button>
+              <button type="button" data-goto="apply" class="w-full flex items-center justify-between px-4 py-3 hover:bg-[var(--content)] transition-colors cursor-pointer text-left">
+                <span class="flex items-center gap-2.5">${dot('--muted-foreground')}<span>${tr('pendingApply', state.readyBatch.batchId)}</span></span>
+                <span class="tabular-nums text-[var(--muted-foreground)]">${tr('opsCount', state.readyBatch.items.length)}</span>
+              </button>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    // ---------- View 2: Prepare (Finder OutlineView) ----------
+    function renderPrepare() {
+      const plan = computePackingPlan();
+      const pct = state.budgetGB > 0 ? Math.min(100, (plan.usedGB / state.budgetGB) * 100) : 0;
+      const packedCount = Object.values(plan.statusMap).filter(v => v.code === 'PACKED' || v.code === 'ORPHAN').length;
+
+      function renderRow(node, depth, isBundle, parentTvChildren) {
+        const st = isBundle ? plan.statusMap[node.id] : null;
+        const padLeft = 14 + depth * 20;
+        const hasKids = node.children && node.children.length > 0;
+        const folderIcon = node.isFile
+          ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="text-[var(--muted-foreground)] shrink-0"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>`
+          : `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="text-[var(--primary)] shrink-0"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>`;
+
+        const sizeText = node.isFile
+          ? `${(node.mainGB + node.sidecarGB).toFixed(2)} GB`
+          : (isBundle ? tr('filesUnit', node.fileCount, `${(node.mainGB + node.sidecarGB).toFixed(1)} GB`) : '');
+
+        let statusText = '';
+        if (st) {
+          if (st.code === 'PACKED') statusText = `<span class="text-[var(--success)]">${tr('stPacked')}</span>`;
+          else if (st.code === 'ORPHAN') statusText = `<span class="text-[var(--warning)]">${tr('stOrphan')}</span>`;
+          else if (st.code === 'DEFERRED') statusText = `<span class="text-[var(--warning)]">${tr('stDeferred')}</span>`;
+          else statusText = `<span class="text-[var(--muted-foreground)]">${tr('stSkip')}</span>`;
+        }
+
+        let changeTag = '';
+        if (isBundle && node.changeType) {
+          if (node.changeType === 'ADD') changeTag = `<span class="font-mono text-[var(--success)] shrink-0">${tr('tagAdd')}</span>`;
+          else if (node.changeType === 'REPLACE') changeTag = `<span class="font-mono text-[var(--warning)] shrink-0">${tr('tagReplace')}</span>`;
+          else if (node.changeType === 'REMOVE') changeTag = `<span class="font-mono text-[var(--error)] shrink-0">${tr('tagRemove')}</span>`;
+        }
+
+        const displayName = depth > 0 ? node.path.split('/').pop() : node.path;
+        let html = `
+          <div class="flex items-center justify-between gap-2 pr-4 py-2 text-xs hover:bg-[var(--content)] transition-colors" style="padding-left:${padLeft}px;">
+            <div class="flex items-center gap-2 min-w-0 flex-1">
+              ${hasKids ? `<button type="button" data-expand="${node.id}" class="w-4 h-4 inline-flex items-center justify-center text-[var(--muted-foreground)] cursor-pointer shrink-0" aria-label="Toggle">${node.expanded ? '▾' : '▸'}</button>` : `<span class="w-4 shrink-0"></span>`}
+              ${isBundle ? `<input type="checkbox" data-bundle-toggle="${node.id}" ${node.selected ? 'checked' : ''} class="accent-[var(--primary)] cursor-pointer shrink-0" />` : `<span class="w-3.5 shrink-0"></span>`}
+              ${folderIcon}
+              <span class="font-mono truncate ${node.isFile ? 'text-[var(--muted-foreground)]' : 'font-medium text-[var(--foreground)]'}" title="${esc(node.path)}">${esc(displayName)}</span>
+              ${changeTag}
+            </div>
+            <div class="flex items-center gap-4 shrink-0 tabular-nums">
+              <span class="hidden sm:inline text-[var(--muted-foreground)]">${sizeText}</span>
+              <span class="w-20 text-right font-medium">${statusText}</span>
+              ${isBundle && parentTvChildren ? `
+                <span class="inline-flex items-center gap-0.5">
+                  <button type="button" data-move-up="${node.id}" class="w-6 h-6 rounded hover:bg-[var(--secondary)] text-[var(--muted-foreground)] cursor-pointer">↑</button>
+                  <button type="button" data-move-down="${node.id}" class="w-6 h-6 rounded hover:bg-[var(--secondary)] text-[var(--muted-foreground)] cursor-pointer">↓</button>
+                </span>
+              ` : `<span class="w-[50px]"></span>`}
+            </div>
+          </div>`;
+
+        if (hasKids && node.expanded) {
+          for (const ch of node.children) {
+            if (!matchProfile(ch.profile)) continue;
+            html += renderRow(ch, depth + 1, node.id === 'n_tv', node.id === 'n_tv');
+          }
+        }
+        return html;
+      }
+
+      return `
+        <div class="flex-1 flex flex-col min-h-0">
+          <div class="px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="text-[var(--muted-foreground)]">${tr('dirLabel', state.location, otherSide())}</div>
+            <label class="inline-flex items-center gap-2 cursor-pointer text-[var(--foreground)]">
+              <input id="groupToggle" type="checkbox" ${state.groupedPacking ? 'checked' : ''} class="accent-[var(--primary)] cursor-pointer" />
+              ${tr('groupToggle')}
+            </label>
+          </div>
+
+          <div class="flex-1 overflow-y-auto divide-y divide-[var(--border)] bg-[var(--card)]">
+            <div class="flex items-center justify-between px-4 py-1.5 text-xs font-medium text-[var(--muted-foreground)] bg-[var(--sidebar)] border-b border-[var(--border)]">
+              <span class="pl-6">${tr('colPath')}</span>
+              <div class="flex items-center gap-4">
+                <span class="hidden sm:inline">${tr('colSize')}</span>
+                <span class="w-20 text-right">${tr('colStatus')}</span>
+                <span class="w-[50px] text-center">${tr('colOrder')}</span>
+              </div>
+            </div>
+            ${state.tree.filter(n => matchProfile(n.profile)).map(n => renderRow(n, 0, n.id !== 'n_tv', false)).join('')}
+          </div>
+
+          <footer class="px-5 py-3 border-t border-[var(--border)] bg-[var(--sidebar)] flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div class="flex flex-wrap items-center gap-3 min-w-0">
+              <select id="prepFolderSelect" class="h-7 rounded-md border border-[var(--border)] bg-[var(--card)] px-2 text-xs font-mono cursor-pointer max-w-[260px]">
+                ${state.transferFolders.map(tf => `<option value="${tf.id}" ${tf.id === state.selectedFolderId ? 'selected' : ''}>${esc(tf.name)}</option>`).join('')}
+              </select>
+              <label class="inline-flex items-center gap-2">
+                <span class="text-[var(--muted-foreground)]">${tr('budgetLabel')}</span>
+                <input id="budgetSlider" type="range" min="40" max="240" step="5" value="${state.budgetGB}" class="w-28 sm:w-36 accent-[var(--primary)] cursor-pointer" />
+                <span class="font-mono tabular-nums font-medium w-14">${state.budgetGB} GB</span>
+              </label>
+              <div class="hidden sm:flex items-center gap-2 tabular-nums text-[var(--muted-foreground)]">
+                <div class="w-20 h-1.5 rounded-full bg-[var(--card)] border border-[var(--border)] overflow-hidden">
+                  <div style="width:${pct.toFixed(1)}%" class="h-full bg-[var(--primary)]"></div>
+                </div>
+                <span>${tr('selectedRatio', plan.usedGB.toFixed(1), plan.usableGB.toFixed(1))}</span>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button id="btnSimTravel" type="button" class="px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-medium cursor-pointer hover:bg-[var(--secondary)]">${tr('btnSimTravel', otherSide())}</button>
+              <button id="btnPack" type="button" ${state.packing || packedCount === 0 ? 'disabled' : ''} class="px-4 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer disabled:opacity-50">
+                ${state.packing ? tr('btnPacking', state.packProgress) : tr('btnPack', packedCount)}
+              </button>
+            </div>
+          </footer>
+        </div>
+      `;
+    }
+
+    // ---------- View 3: Conflicts (Master-Detail) ----------
+    function renderConflicts() {
+      const scoped = state.conflicts.filter(c => matchProfile(c.profile));
+      const filtered = scoped.filter(c => {
+        if (state.conflictFilter === 'PENDING') return !c.resolution;
+        if (state.conflictFilter === 'RESOLVED') return !!c.resolution;
+        return true;
+      });
+      if (filtered.length > 0 && !filtered.some(c => c.id === state.selectedConflictId)) {
+        state.selectedConflictId = filtered[0].id;
+      }
+      const selected = filtered.find(c => c.id === state.selectedConflictId) || null;
+      const pendingCount = scoped.filter(c => !c.resolution).length;
+
+      return `
+        <div class="flex-1 flex flex-col md:flex-row min-h-[600px]">
+          <div class="w-full md:w-72 shrink-0 border-b md:border-b-0 md:border-r border-[var(--border)] bg-[var(--card)] flex flex-col">
+            <div class="p-3 border-b border-[var(--border)]">
+              <div class="grid grid-cols-3 rounded-md border border-[var(--border)] bg-[var(--content)] p-0.5 text-xs">
+                ${[['PENDING', tr('fltPending', pendingCount)], ['RESOLVED', tr('fltResolved')], ['ALL', tr('fltAll')]].map(([id, label]) => `
+                  <button type="button" data-cfilter="${id}" class="py-1 rounded font-medium cursor-pointer transition-colors ${state.conflictFilter === id ? 'bg-[var(--card)] text-[var(--foreground)] font-semibold' : 'text-[var(--muted-foreground)]'}">${label}</button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="flex-1 max-h-56 md:max-h-none overflow-y-auto divide-y divide-[var(--border)]">
+              ${filtered.length === 0 ? `<div class="p-6 text-center text-xs text-[var(--muted-foreground)]">${state.conflictFilter === 'PENDING' ? tr('noPendingConflicts') : tr('noMatch')}</div>` : filtered.map(c => {
+                const isSel = selected && c.id === selected.id;
+                const dColor = c.resolution ? '--success' : (c.kind === 'DELETE_EDIT' ? '--error' : (c.kind === 'TWO_STEP_MERGE' ? '--primary' : '--warning'));
+                const kl = state.lang === 'zh' ? c.labelZh : c.labelEn;
+                return `
+                  <button type="button" data-csel="${c.id}" class="w-full text-left px-3.5 py-2.5 transition-colors cursor-pointer ${isSel ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'hover:bg-[var(--content)]'}">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="flex items-center gap-2 min-w-0">
+                        ${isSel ? `<span class="inline-block w-2 h-2 rounded-full bg-[var(--primary-foreground)] shrink-0"></span>` : dot(dColor)}
+                        <span class="font-mono text-xs font-medium truncate">${esc(c.filename)}</span>
+                      </span>
+                      <span class="text-xs shrink-0 ${isSel ? 'opacity-90' : 'text-[var(--muted-foreground)]'}">${c.resolution ? '✓' : ''}</span>
+                    </div>
+                    <div class="pl-4 mt-0.5 flex items-center justify-between gap-2 text-xs ${isSel ? 'opacity-85' : 'text-[var(--muted-foreground)]'}">
+                      <span class="font-mono truncate">${esc(c.dir)}</span>
+                      <span class="shrink-0">${kl}</span>
+                    </div>
+                  </button>`;
+              }).join('')}
+            </div>
+
+            <div class="px-3 py-2 border-t border-[var(--border)] bg-[var(--sidebar)] flex items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+              <span>${tr('bulk')}</span>
+              <div class="flex items-center gap-2">
+                <button id="btnBulkSEA" type="button" class="hover:text-[var(--foreground)] cursor-pointer font-medium">${tr('bulkSEA')}</button>
+                <span>·</span>
+                <button id="btnBulkATL" type="button" class="hover:text-[var(--foreground)] cursor-pointer font-medium">${tr('bulkATL')}</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex-1 min-w-0 p-5 sm:p-8 flex flex-col justify-between bg-[var(--content)]">
+            ${!selected ? `
+              <div class="m-auto text-center space-y-2 py-12">
+                <div class="text-base font-medium">${tr('noPendingTitle')}</div>
+                <p class="text-xs text-[var(--muted-foreground)]">${tr('noPendingDesc')}</p>
+              </div>
+            ` : renderConflictInspector(selected)}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderConflictInspector(c) {
+      const btns = c.kind === 'CONTENT'
+        ? [['SEA', tr('btnKeepSEA'), '1'], ['ATL', tr('btnKeepATL'), '2'], ['BOTH', tr('btnKeepBoth'), '3'], ['SKIP', tr('btnSkip'), '4']]
+        : c.kind === 'PATH_MATCH'
+          ? [['SEA', tr('btnPathSEA'), '1'], ['ATL', tr('btnPathATL'), '2'], ['BOTH', tr('btnKeepBoth'), '3'], ['SKIP', tr('btnSkip'), '4']]
+          : c.kind === 'DELETE_EDIT'
+            ? [['ATL', tr('btnKeepATL'), '1'], ['DEL', tr('btnSyncDel'), '2'], ['SKIP', tr('btnSkip'), '3']]
+            : [['MERGE', tr('btnConfirmMerge'), '1'], ['SKIP', tr('btnSkip'), '2']];
+
+      const isLocalRename = c.kind === 'PATH_MATCH' && ((c.resolution === 'ATL' && state.location === 'SEA') || (c.resolution === 'SEA' && state.location === 'ATL'));
+
+      let preview = '';
+      if (c.kind === 'PATH_MATCH') {
+        if (c.executedLocal) preview = tr('localDone', state.location);
+        else if (c.resolution === 'BOTH') preview = tr('prevBothDir');
+        else if (c.resolution === 'SEA' || c.resolution === 'ATL') {
+          const target = esc(c.resolution === 'SEA' ? c.sea.path : c.atl.path);
+          preview = isLocalRename ? tr('prevLocalMove', state.location, target) : tr('prevCrossMove', target);
+        } else if (c.resolution === 'SKIP') preview = tr('prevSkip');
+      } else if (c.resolution === 'BOTH') {
+        preview = tr('prevKeepBoth', esc(c.atl.path), esc(c.filename.replace(/(\.[^.]+)$/, ` (SEA-${c.sea.hash})$1`)));
+      } else if (c.resolution === 'MERGE') preview = tr('prevMerge', esc(c.atl.path), esc(c.sea.path));
+      else if (c.resolution === 'DEL') preview = tr('prevDel', esc(c.atl.path));
+      else if (c.resolution === 'SEA' || c.resolution === 'ATL') {
+        const win = c.resolution === 'SEA' ? c.sea : c.atl;
+        preview = tr('prevWin', esc(win.path), win.size, win.hash);
+      } else if (c.resolution === 'SKIP') preview = tr('prevSkip');
+
+      return `
+        <div class="space-y-6 max-w-[680px]">
+          <div class="space-y-1.5">
+            <div class="flex items-center gap-2 text-xs text-[var(--muted-foreground)]">
+              <span>${c.profile}</span>
+              <span>/</span>
+              <span>${state.lang === 'zh' ? c.labelZh : c.labelEn}</span>
+              ${c.resolution ? `<span>·</span><span class="text-[var(--success)] font-medium">${tr('decidedPrefix')} ${esc(c.resLabel)}</span>` : ''}
+            </div>
+            <h2 class="text-lg font-semibold font-mono break-all">${esc(c.dir)}/${esc(c.filename)}</h2>
+            <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${esc(state.lang === 'zh' ? c.expZh : c.expEn)}</p>
+          </div>
+
+          <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] overflow-hidden text-xs">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-[var(--border)] bg-[var(--sidebar)] text-[var(--muted-foreground)]">
+                  <th class="px-4 py-2.5 font-medium w-24">${tr('colField')}</th>
+                  <th class="px-4 py-2.5 font-medium">Seattle (SEA)</th>
+                  <th class="px-4 py-2.5 font-medium">Atlanta (ATL)</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[var(--border)] tabular-nums">
+                <tr>
+                  <td class="px-4 py-3 text-[var(--muted-foreground)]">${tr('fieldPath')}</td>
+                  <td class="px-4 py-3 font-mono break-all ${c.sea.path !== c.atl.path ? 'font-medium' : ''}">${esc(c.sea.path)}</td>
+                  <td class="px-4 py-3 font-mono break-all ${c.sea.path !== c.atl.path ? 'font-medium' : ''}">${esc(c.atl.path)}</td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-3 text-[var(--muted-foreground)]">${tr('fieldSize')}</td>
+                  <td class="px-4 py-3 font-mono ${c.sea.size !== c.atl.size ? 'font-semibold' : ''}">${c.sea.size}</td>
+                  <td class="px-4 py-3 font-mono ${c.sea.size !== c.atl.size ? 'font-semibold' : ''}">${c.atl.size}</td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-3 text-[var(--muted-foreground)]">${tr('fieldMtime')}</td>
+                  <td class="px-4 py-3 font-mono">${c.sea.mtime}</td>
+                  <td class="px-4 py-3 font-mono">${c.atl.mtime}</td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-3 text-[var(--muted-foreground)]">${tr('fieldHash')}</td>
+                  <td class="px-4 py-3 font-mono ${c.sea.hash !== c.atl.hash ? 'text-[var(--warning)] font-medium' : ''}">${c.sea.hash}</td>
+                  <td class="px-4 py-3 font-mono ${c.sea.hash !== c.atl.hash ? 'text-[var(--warning)] font-medium' : ''}">${c.atl.hash}</td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="px-4 py-2.5 border-t border-[var(--border)] bg-[var(--sidebar)] text-xs text-[var(--muted-foreground)] flex flex-wrap items-center gap-x-4 gap-y-1 font-mono tabular-nums">
+              <span>${c.kind === 'PATH_MATCH' ? tr('baseNone') : tr('baseLabel')}</span>
+              <span>${c.base.size}</span>
+              ${c.kind !== 'PATH_MATCH' ? `<span>${c.base.mtime}</span>` : ''}
+              <span>${c.base.hash}</span>
+            </div>
+          </div>
+
+          ${preview ? `<div class="text-xs text-[var(--foreground)] leading-relaxed">${preview}</div>` : ''}
+          ${isLocalRename && !c.executedLocal ? `
+            <div>
+              <button type="button" data-exec-local="${c.id}" class="px-3.5 py-2 rounded-md bg-[var(--success)] text-[var(--background)] text-xs font-medium cursor-pointer hover:opacity-90">${tr('btnExecLocal', state.location)}</button>
+            </div>
+          ` : ''}
+        </div>
+
+        <div class="pt-6 mt-6 border-t border-[var(--border)] max-w-[680px] flex flex-wrap items-center gap-2">
+          ${btns.map(([id, label, key]) => {
+            const active = c.resolution === id;
+            return `<button type="button" data-decide="${id}" data-label="${esc(label)}" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-md text-xs font-medium border cursor-pointer transition-colors ${active ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-transparent' : 'bg-[var(--card)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--secondary)]'}"><span class="kbd" style="${active ? 'background:transparent;color:inherit;border-color:currentColor;opacity:.75' : ''}">${key}</span><span>${label}</span></button>`;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    // ---------- View 4: Apply (Big Overall Progress Bar + ETA + Plain Language) ----------
+    function renderApply() {
+      const b = state.readyBatch;
+      const committed = b.items.filter(i => i.stage === 'COMMITTED').length;
+      const totalMiB = b.items.reduce((sum, i) => sum + i.totalMiB, 0);
+      const doneMiB = b.items.reduce((sum, i) => sum + (i.stage === 'COMMITTED' ? i.totalMiB : i.progressMiB), 0);
+      const overallPct = totalMiB > 0
+        ? Math.min(100, Math.round((doneMiB / totalMiB) * 100))
+        : (b.items.length > 0 ? Math.round((committed / b.items.length) * 100) : 0);
+
+      const speedMBs = state.strictVerify ? 126 : 252;
+      const remainMiB = Math.max(0, totalMiB - doneMiB);
+      const etaSec = (remainMiB * 1.048576) / speedMBs; // MiB -> MB / (MB/s)
+      const curStage = STAGES[state.applyStageIdx] || 'STAGED';
+
+      let etaText = tr('etaEstimating', formatEta(etaSec));
+      if (state.applyState === 'done') etaText = tr('etaDone');
+      else if (state.applyState === 'running') etaText = tr('etaRemaining', formatEta(etaSec));
+      else if (state.applyState === 'paused') etaText = tr('etaPaused');
+      else if (state.applyState === 'interrupted') etaText = tr('etaInterrupted');
+
+      const barColor = state.applyState === 'done'
+        ? 'bg-[var(--success)]'
+        : state.applyState === 'interrupted'
+          ? 'bg-[var(--error)]'
+          : 'bg-[var(--primary)]';
+
+      return `
+        <div class="p-5 sm:p-7 max-w-[920px] space-y-6">
+          <div class="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h1 class="text-xl font-semibold tracking-tight">${tr('applyTitle')}</h1>
+              <p class="text-xs text-[var(--muted-foreground)] mt-1 font-mono">${b.batchId} · ${b.fromSide} → ${b.toSide} · ${esc(b.folderPath)}</p>
+            </div>
+            <div class="flex items-center gap-2">
+              ${state.applyState === 'idle' ? `<button id="btnStartApply" type="button" class="px-4 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium cursor-pointer">${tr('btnStart')}</button>` : ''}
+              ${state.applyState === 'running' ? `
+                <button id="btnSimDrop" type="button" class="px-3 py-1.5 rounded-md border border-[var(--warning)] text-[var(--warning)] bg-[var(--card)] text-xs font-medium cursor-pointer">${tr('btnSimDrop')}</button>
+                <button id="btnPauseApply" type="button" class="px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] text-xs font-medium cursor-pointer">${tr('btnPause')}</button>
+              ` : ''}
+              ${state.applyState === 'interrupted' ? `<button id="btnResumeApply" type="button" class="px-4 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium cursor-pointer">${tr('btnResume16')}</button>` : ''}
+              ${state.applyState === 'paused' ? `<button id="btnResumeApply" type="button" class="px-4 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium cursor-pointer">${tr('btnContinue')}</button>` : ''}
+              ${state.applyState === 'done' ? `<button id="btnResetApply" type="button" class="px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] text-xs font-medium cursor-pointer">${tr('btnReset')}</button>` : ''}
+            </div>
+          </div>
+
+          <!-- Prominent Overall Progress & ETA Card -->
+          <section class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 space-y-4">
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <div class="flex items-baseline gap-3">
+                <span class="text-2xl font-semibold tabular-nums tracking-tight">${overallPct}%</span>
+                <span class="text-xs text-[var(--muted-foreground)]">${tr('overallProgress')} · ${tr('doneRatio', committed, b.items.length)}</span>
+              </div>
+              <div class="text-sm font-medium tabular-nums ${state.applyState === 'interrupted' ? 'text-[var(--error)]' : state.applyState === 'done' ? 'text-[var(--success)]' : 'text-[var(--foreground)]'}">
+                ${etaText}
+              </div>
+            </div>
+
+            <!-- Big Overall Progress Bar -->
+            <div class="w-full h-3 rounded-full bg-[var(--content)] border border-[var(--border)] overflow-hidden">
+              <div style="width:${overallPct}%" class="h-full ${barColor} transition-all duration-300 ease-out rounded-full"></div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--muted-foreground)] tabular-nums">
+              <div class="flex flex-wrap items-center gap-x-5 gap-y-1">
+                <span>${(doneMiB / 1024).toFixed(2)} / ${(totalMiB / 1024).toFixed(2)} GB</span>
+                <span>${tr('speedLabel')}: <strong class="text-[var(--foreground)] font-mono">${state.applyState === 'running' ? `${speedMBs} MB/s` : `~${speedMBs} MB/s`}</strong></span>
+              </div>
+              <span>${state.strictVerify ? tr('verifyStrict') : tr('verifyFast')}</span>
+            </div>
+          </section>
+
+          ${state.applyState === 'interrupted' ? `
+            <div class="rounded-lg border border-[var(--error)] bg-[var(--card)] px-4 py-3 text-xs space-y-1">
+              <div class="font-medium text-[var(--error)]">${tr('dropBannerTitle')}</div>
+              <div class="text-[var(--muted-foreground)]">${tr('dropBannerDesc')}</div>
+            </div>
+          ` : ''}
+
+          <!-- Human-readable per-item rows -->
+          <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] divide-y divide-[var(--border)] overflow-hidden text-xs">
+            ${b.items.map(it => {
+              const pct = it.totalMiB > 0 ? Math.round((it.progressMiB / it.totalMiB) * 100) : (it.stage === 'COMMITTED' ? 100 : 0);
+              const color = it.stage === 'COMMITTED' ? 'text-[var(--success)]' : it.stage === 'INTERRUPTED' ? 'text-[var(--error)]' : it.stage === 'STAGED' ? 'text-[var(--muted-foreground)]' : 'text-[var(--primary)]';
+              return `
+                <div class="px-4 py-3 space-y-2">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <span class="font-mono text-[var(--muted-foreground)] w-16 shrink-0">${it.op}</span>
+                      <span class="font-mono truncate">${esc(it.path)}</span>
+                    </div>
+                    <div class="flex items-center gap-4 shrink-0 tabular-nums">
+                      ${it.sizeGB > 0 ? `<span class="text-[var(--muted-foreground)] font-mono">${it.sizeGB.toFixed(2)} GB</span>` : ''}
+                      <span class="w-28 text-right font-medium ${color}">${humanStage(it.stage)}</span>
+                    </div>
+                  </div>
+                  ${it.totalMiB > 0 && it.progressMiB > 0 ? `
+                    <div class="flex items-center gap-3">
+                      <div class="flex-1 h-1.5 rounded-full bg-[var(--content)] overflow-hidden">
+                        <div style="width:${pct}%" class="h-full ${it.stage === 'INTERRUPTED' ? 'bg-[var(--error)]' : it.stage === 'COMMITTED' ? 'bg-[var(--success)]' : 'bg-[var(--primary)]'} transition-all"></div>
+                      </div>
+                      <span class="font-mono tabular-nums text-[var(--muted-foreground)]">${it.progressMiB}/${it.totalMiB} MiB</span>
+                    </div>
+                  ` : ''}
+                </div>`;
+            }).join('')}
+          </div>
+
+          <!-- Collapsible Technical Journal Stage Codes -->
+          <section class="rounded-lg border border-[var(--border)] bg-[var(--card)] overflow-hidden text-xs">
+            <button id="btnToggleJournal" type="button" class="w-full flex items-center justify-between px-4 py-2.5 text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--content)] cursor-pointer text-left">
+              <span class="font-medium">${tr('techDetails')}</span>
+              <span>${state.journalExpanded ? tr('collapse') : tr('expand')}</span>
+            </button>
+            ${state.journalExpanded ? `
+              <div class="p-4 border-t border-[var(--border)] space-y-3">
+                <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 font-mono">
+                  ${STAGES.map((st, idx) => {
+                    const reached = state.applyState === 'done' || idx < state.applyStageIdx || (idx === state.applyStageIdx && state.applyState !== 'idle');
+                    const isCur = state.applyState !== 'done' && state.applyState !== 'idle' && idx === state.applyStageIdx;
+                    return `<div class="py-1.5 text-center border-b-2 ${isCur ? 'border-[var(--primary)] text-[var(--primary)] font-semibold' : reached ? 'border-[var(--success)] text-[var(--success)]' : 'border-[var(--border)] text-[var(--muted-foreground)]'}">${st}</div>`;
+                  }).join('')}
+                </div>
+                <div class="text-[var(--muted-foreground)] font-mono">Active journal state: ${state.applyState === 'done' ? 'COMMITTED' : curStage}</div>
+              </div>
+            ` : ''}
+          </section>
+        </div>
+      `;
+    }
+
+    // ---------- View 5: History & Trash ----------
+    function renderHistory() {
+      const activeTrash = state.trash.filter(t => !t.restored);
+      const trashGB = activeTrash.reduce((a, b) => a + b.sizeGB, 0);
+
+      return `
+        <div class="p-5 sm:p-7 max-w-[960px] space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h1 class="text-xl font-semibold tracking-tight">${tr('nav_history')}</h1>
+            <div class="inline-flex rounded-md border border-[var(--border)] bg-[var(--card)] p-0.5 text-xs">
+              <button type="button" data-htab="receipts" class="px-3 py-1 rounded font-medium cursor-pointer ${state.historyTab === 'receipts' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)]'}">${tr('histReceipts')}</button>
+              <button type="button" data-htab="trash" class="px-3 py-1 rounded font-medium cursor-pointer ${state.historyTab === 'trash' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)]'}">${tr('histTrash', activeTrash.length)}</button>
+            </div>
+          </div>
+
+          ${state.historyTab === 'receipts' ? `
+            <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] overflow-x-auto text-xs">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-[var(--border)] bg-[var(--sidebar)] text-[var(--muted-foreground)]">
+                    <th class="px-4 py-2.5 font-medium">${tr('thBatch')}</th>
+                    <th class="px-4 py-2.5 font-medium">${tr('thDir')}</th>
+                    <th class="px-4 py-2.5 font-medium">${tr('thProfile')}</th>
+                    <th class="px-4 py-2.5 font-medium">${tr('thApplied')}</th>
+                    <th class="px-4 py-2.5 font-medium">${tr('thSize')}</th>
+                    <th class="px-4 py-2.5 font-medium">${tr('thVerify')}</th>
+                    <th class="px-4 py-2.5 font-medium">${tr('thTime')}</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[var(--border)] tabular-nums">
+                  ${state.history.map(h => `
+                    <tr class="hover:bg-[var(--content)]">
+                      <td class="px-4 py-3 font-mono">${h.batchId}</td>
+                      <td class="px-4 py-3">${h.dir}</td>
+                      <td class="px-4 py-3 text-[var(--muted-foreground)]">${h.profile}</td>
+                      <td class="px-4 py-3">${h.applied} / ${h.held}</td>
+                      <td class="px-4 py-3">${h.totalGB.toFixed(1)} GB</td>
+                      <td class="px-4 py-3 text-[var(--muted-foreground)]">${state.lang === 'zh' ? (h.modeKey === 'fast' ? '快速' : '严格') : (h.modeKey === 'fast' ? 'Fast' : 'Strict')}</td>
+                      <td class="px-4 py-3 text-[var(--muted-foreground)]">${h.time}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          ` : `
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+              <span>${tr('trashSummary', activeTrash.length, trashGB.toFixed(2))}</span>
+              ${activeTrash.length > 0 ? `<button id="btnEmptyTrash" type="button" class="text-[var(--error)] font-medium hover:underline cursor-pointer">${tr('emptyTrashBtn')}</button>` : ''}
+            </div>
+            ${state.confirmEmptyTrash ? `
+              <div class="rounded-lg border border-[var(--error)] bg-[var(--card)] px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span>${tr('confirmEmpty', activeTrash.length, trashGB.toFixed(2))}</span>
+                <div class="flex gap-2">
+                  <button id="btnCancelEmpty" type="button" class="px-3 py-1 rounded border border-[var(--border)] bg-[var(--content)] cursor-pointer">${tr('cancel')}</button>
+                  <button id="btnConfirmEmpty" type="button" class="px-3 py-1 rounded bg-[var(--error)] text-[var(--background)] font-medium cursor-pointer">${tr('confirm')}</button>
+                </div>
+              </div>
+            ` : ''}
+            <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] divide-y divide-[var(--border)] overflow-hidden text-xs">
+              ${state.trash.length === 0 ? `<div class="p-6 text-[var(--muted-foreground)]">${tr('trashEmpty')}</div>` : state.trash.map(t => `
+                <div class="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="font-mono break-all">${esc(t.path)}</div>
+                    <div class="text-[var(--muted-foreground)] mt-0.5 tabular-nums">${t.profile} · ${t.reason} · ${t.sizeGB.toFixed(2)} GB · ${t.restored ? tr('restored') : tr('daysLeft', t.daysLeft)}</div>
+                  </div>
+                  ${!t.restored ? `<button type="button" data-restore="${t.id}" class="px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--secondary)] cursor-pointer">${tr('restore')}</button>` : `<span class="text-[var(--success)] font-medium">${tr('restored')}</span>`}
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    // ---------- Settings Sheet ----------
+    function renderSettings() {
+      const modal = document.getElementById('settingsModal');
+      if (!state.settingsOpen) { modal.classList.add('hidden'); return; }
+      modal.classList.remove('hidden');
+
+      document.querySelectorAll('[data-stab]').forEach(btn => {
+        const act = btn.dataset.stab === state.settingsTab;
+        btn.className = `px-3 py-1 rounded font-medium cursor-pointer ${act ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}`;
+        btn.onclick = () => { state.settingsTab = btn.dataset.stab; renderSettings(); };
+      });
+
+      const body = document.getElementById('settingsBody');
+      if (state.settingsTab === 'general') {
+        body.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-[var(--border)]">
+            <div>
+              <div class="font-medium text-sm">${tr('langTitle')}</div>
+              <div class="text-[var(--muted-foreground)] mt-0.5">${tr('langDesc')}</div>
+            </div>
+            <div class="inline-flex rounded-md border border-[var(--border)] bg-[var(--content)] p-0.5 text-xs shrink-0">
+              <button type="button" data-lang="en" class="px-3 py-1 rounded font-medium cursor-pointer ${state.lang === 'en' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}">English</button>
+              <button type="button" data-lang="zh" class="px-3 py-1 rounded font-medium cursor-pointer ${state.lang === 'zh' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}">中文</button>
+            </div>
+          </div>
+          <label class="flex items-start justify-between gap-4 py-2 border-b border-[var(--border)] cursor-pointer">
+            <div>
+              <div class="font-medium text-sm">${tr('strictTitle')}</div>
+              <div class="text-[var(--muted-foreground)] mt-0.5">${tr('strictDesc')}</div>
+            </div>
+            <input id="settingStrictVerify" type="checkbox" ${state.strictVerify ? 'checked' : ''} class="mt-1 accent-[var(--primary)] cursor-pointer shrink-0" />
+          </label>
+          <div class="py-2 border-b border-[var(--border)] space-y-1">
+            <div class="font-medium">${tr('bulkTitle')}</div>
+            <div class="text-[var(--muted-foreground)]">${tr('bulkDesc')}</div>
+          </div>
+          <div class="py-2 border-b border-[var(--border)] space-y-1">
+            <div class="font-medium">${tr('marginTitle')}</div>
+            <div class="text-[var(--muted-foreground)] font-mono">max(64 MiB, min(1 GiB, 1% free))</div>
+          </div>
+          <label class="flex items-start justify-between gap-4 py-2 opacity-75">
+            <div>
+              <div class="font-medium">${tr('cloudTitle')}</div>
+              <div class="text-[var(--muted-foreground)] mt-0.5">${tr('cloudDesc')}</div>
+            </div>
+            <input id="settingCloud" type="checkbox" ${state.cloudPreview ? 'checked' : ''} class="mt-1 accent-[var(--primary)] cursor-pointer shrink-0" />
+          </label>`;
+
+        body.querySelectorAll('[data-lang]').forEach(btn => {
+          btn.onclick = () => {
+            if (state.lang === btn.dataset.lang) return;
+            state.lang = btn.dataset.lang;
+            toast(tr('tLang', state.lang));
+            render();
+          };
+        });
+        document.getElementById('settingStrictVerify').onchange = (e) => {
+          state.strictVerify = e.target.checked;
+          toast(state.strictVerify ? tr('tStrictOn') : tr('tStrictOff'));
+          render();
+        };
+        document.getElementById('settingCloud').onchange = (e) => {
+          state.cloudPreview = e.target.checked;
+          toast(tr('tCloud'));
+        };
+      } else {
+        const profiles = [
+          {
+            name: 'Media', policy: 'localOnly',
+            profileId: 'c4d9b24e-5436-497a-9dd2-b66c8a9ec94e',
+            sea: { media: '/Volumes/SeattleMedia', rootId: 'e1db8717-3972-46c5-af7b-95559a5e4415' },
+            atl: { media: '/Volumes/Movies/AtlantaMedia', rootId: '7c7e5f85-5663-4f1a-9e1d-4cba7354833b' }
+          },
+          {
+            name: 'Manga', policy: state.lang === 'zh' ? '强制仅本地' : 'localOnly (locked)',
+            profileId: '53dd9b1e-4173-4a25-9980-9a01417f2118',
+            sea: { media: '/Volumes/Manga-SEA', rootId: 'dde0ce95-dde1-450c-a6b2-8b6f2853fdfe' },
+            atl: { media: '/Volumes/Movies/personal_folder/Manga', rootId: '02d06d76-9908-4514-b900-f36a02795f5a' }
+          }
+        ];
+
+        const exportRow = (side) => {
+          const ep = state.endpoints[side];
+          return `
+            <div class="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 bg-[var(--card)]">
+              <div class="min-w-0 space-y-0.5">
+                <div class="flex items-center gap-2">
+                  ${dot(state.location === side ? '--success' : '--muted-foreground')}
+                  <span class="font-medium">${side}</span>
+                  <span class="font-mono text-[var(--foreground)] break-all">${esc(ep.exportDir)}</span>
+                </div>
+                <div class="pl-4 text-[var(--muted-foreground)]">${tr('snapshotLabel', ep.snapshotTime)}</div>
+              </div>
+              <button type="button" data-rebind="${side}-export" class="shrink-0 px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] hover:bg-[var(--secondary)] cursor-pointer">${tr('rebind')}</button>
+            </div>`;
+        };
+
+        const sideRow = (side, info, profName) => `
+          <div class="px-4 py-2.5 flex flex-wrap items-start justify-between gap-2 bg-[var(--card)]">
+            <div class="min-w-0 space-y-0.5">
+              <div class="flex items-center gap-2">
+                ${dot(state.location === side ? '--success' : '--muted-foreground')}
+                <span class="font-medium">${side}</span>
+                <span class="text-[var(--muted-foreground)]">${tr('mediaFolderPrefix')}</span>
+                <span class="font-mono text-[var(--foreground)] break-all">${esc(info.media)}</span>
+              </div>
+              <div class="pl-4 font-mono text-[var(--muted-foreground)]">rootId: ${info.rootId}</div>
+            </div>
+            <button type="button" data-rebind="${profName}-${side}" class="shrink-0 px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] hover:bg-[var(--secondary)] cursor-pointer">${tr('rebind')}</button>
+          </div>`;
+
+        body.innerHTML = `
+          <div class="space-y-5">
+            <div class="space-y-2">
+              <div class="text-xs font-semibold text-[var(--foreground)]">${tr('nasExportTitle')}</div>
+              <div class="border border-[var(--border)] rounded-lg overflow-hidden divide-y divide-[var(--border)]">
+                ${exportRow('SEA')}
+                ${exportRow('ATL')}
+              </div>
+              <p class="text-[var(--muted-foreground)] leading-relaxed">${tr('nasExportNote')}</p>
+            </div>
+
+            <div class="space-y-3">
+              <div class="text-xs font-semibold text-[var(--foreground)]">${tr('profilesSectionTitle')}</div>
+              ${profiles.map(p => `
+                <div class="border border-[var(--border)] rounded-lg overflow-hidden">
+                  <div class="px-4 py-2.5 bg-[var(--sidebar)] border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span class="font-semibold text-sm">${p.name}</span>
+                      <span class="ml-2 font-mono text-[var(--muted-foreground)]">${p.profileId}</span>
+                    </div>
+                    <span class="text-[var(--muted-foreground)]">${p.policy}</span>
+                  </div>
+                  <div class="divide-y divide-[var(--border)]">
+                    ${sideRow('SEA', p.sea, p.name)}
+                    ${sideRow('ATL', p.atl, p.name)}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+
+            <p class="text-[var(--muted-foreground)] leading-relaxed">${tr('detectNote')}</p>
+          </div>`;
+
+        body.querySelectorAll('[data-rebind]').forEach(btn => {
+          btn.onclick = () => toast(tr('tRebind', btn.dataset.rebind));
+        });
+      }
+    }
+
+    // ---------- Import Snapshot Sheet (⌘I) ----------
+    function renderImportModal() {
+      const modal = document.getElementById('importModal');
+      if (!state.importOpen) { modal.classList.add('hidden'); return; }
+      modal.classList.remove('hidden');
+
+      document.getElementById('importModalTitle').textContent = tr('importTitle');
+      document.getElementById('btnCloseImport').textContent = tr('cancel');
+
+      const samples = {
+        SEA: {
+          pkg: '~/Downloads/SEA-export/latest.json + .db.zst',
+          profileId: 'c4d9b24e-5436-497a-9dd2-b66c8a9ec94e',
+          side: 'SEA',
+          rootId: 'e1db8717-3972-46c5-af7b-95559a5e4415',
+          profileName: 'Media'
+        },
+        ATL: {
+          pkg: '~/Downloads/ATL-export/latest.json + .db.zst',
+          profileId: 'c4d9b24e-5436-497a-9dd2-b66c8a9ec94e',
+          side: 'ATL',
+          rootId: '7c7e5f85-5663-4f1a-9e1d-4cba7354833b',
+          profileName: 'Media'
+        }
+      };
+      const cur = samples[state.importTargetSide] || samples.ATL;
+
+      document.getElementById('importBody').innerHTML = `
+        <p class="text-[var(--muted-foreground)] leading-relaxed">${tr('importDesc')}</p>
+        <div class="space-y-2">
+          <div class="font-medium text-[var(--foreground)]">${tr('importSourceLabel')}</div>
+          <div class="space-y-1.5">
+            ${['SEA', 'ATL'].map(side => `
+              <button type="button" data-import-pick="${side}" class="w-full text-left px-3 py-2.5 rounded-lg border font-mono flex items-center justify-between gap-2 cursor-pointer transition-colors ${state.importTargetSide === side ? 'border-[var(--primary)] bg-[var(--content)] text-[var(--foreground)]' : 'border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}">
+                <span class="break-all">${esc(samples[side].pkg)}</span>
+                <span class="shrink-0 font-sans font-medium ${state.importTargetSide === side ? 'text-[var(--primary)]' : ''}">${side}</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="rounded-lg border border-[var(--border)] bg-[var(--content)] divide-y divide-[var(--border)] font-mono">
+          <div class="px-3.5 py-2 font-sans font-medium text-[var(--muted-foreground)] bg-[var(--sidebar)]">${tr('importDetected')}</div>
+          <div class="px-3.5 py-2 flex flex-wrap justify-between gap-2"><span class="font-sans text-[var(--muted-foreground)]">profileId</span><span class="break-all">${cur.profileId} (${cur.profileName})</span></div>
+          <div class="px-3.5 py-2 flex flex-wrap justify-between gap-2"><span class="font-sans text-[var(--muted-foreground)]">side</span><span>${cur.side}</span></div>
+          <div class="px-3.5 py-2 flex flex-wrap justify-between gap-2"><span class="font-sans text-[var(--muted-foreground)]">rootId</span><span class="break-all">${cur.rootId}</span></div>
+          <div class="px-3.5 py-2 flex flex-wrap justify-between gap-2"><span class="font-sans text-[var(--muted-foreground)]">${tr('importIntegrity')}</span><span class="font-sans text-[var(--success)] font-medium">${tr('importVerified')}</span></div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button id="btnCancelImportInner" type="button" class="px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] cursor-pointer hover:bg-[var(--secondary)]">${tr('cancel')}</button>
+          <button id="btnConfirmImport" type="button" class="px-4 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer hover:opacity-90">${tr('importBtn')}</button>
+        </div>
+      `;
+
+      document.querySelectorAll('[data-import-pick]').forEach(btn => {
+        btn.onclick = () => { state.importTargetSide = btn.dataset.importPick; renderImportModal(); };
+      });
+      document.getElementById('btnCancelImportInner').onclick = () => { state.importOpen = false; renderImportModal(); };
+      document.getElementById('btnConfirmImport').onclick = () => {
+        const side = state.importTargetSide;
+        state.endpoints[side].snapshotTime = tr('justNow');
+        state.importOpen = false;
+        toast(tr('tImported', side, samples[side].profileName));
+        render();
+      };
+    }
+
+    // ---------- Decisions & Events ----------
+    function applyConflictDecision(c, resId, label, autoAdvance = true) {
+      c.resolution = resId;
+      c.resLabel = label;
+      toast(tr('tConflictDecided', c.filename, label));
+      if (autoAdvance && state.conflictFilter === 'PENDING') {
+        const next = state.conflicts.find(x => !x.resolution && matchProfile(x.profile));
+        if (next) state.selectedConflictId = next.id;
+      }
+      render();
+    }
+
+    function bindViewEvents() {
+      document.querySelectorAll('[data-goto]').forEach(el => { el.onclick = () => { state.activeView = el.dataset.goto; render(); }; });
+      const fs = document.getElementById('folderSelect');
+      if (fs) fs.onchange = () => { state.selectedFolderId = fs.value; state.budgetGB = currentFolder().defaultBudget; render(); };
+      const pfs = document.getElementById('prepFolderSelect');
+      if (pfs) pfs.onchange = () => { state.selectedFolderId = pfs.value; state.budgetGB = currentFolder().defaultBudget; render(); };
+
+      document.querySelectorAll('[data-toggle-smb]').forEach(btn => {
+        btn.onclick = () => { state.smbWarnOpen[btn.dataset.toggleSmb] = !state.smbWarnOpen[btn.dataset.toggleSmb]; render(); };
+      });
+      const btnOpenImport = document.getElementById('btnOpenImport');
+      if (btnOpenImport) btnOpenImport.onclick = () => { state.importTargetSide = otherSide(); state.importOpen = true; renderImportModal(); };
+      document.querySelectorAll('[data-refresh-ep]').forEach(btn => {
+        btn.onclick = () => {
+          const side = btn.dataset.refreshEp;
+          state.endpoints[side].snapshotTime = tr('justNow');
+          toast(tr('tRefreshed', side, state.endpoints[side].exportDir));
+          render();
+        };
+      });
+      document.querySelectorAll('[data-import-ep]').forEach(btn => {
+        btn.onclick = () => {
+          state.importTargetSide = btn.dataset.importEp;
+          state.importOpen = true;
+          renderImportModal();
+        };
+      });
+
+      document.querySelectorAll('[data-expand]').forEach(btn => {
+        btn.onclick = () => {
+          const findNode = arr => {
+            for (const n of arr) {
+              if (n.id === btn.dataset.expand) return n;
+              if (n.children) { const f = findNode(n.children); if (f) return f; }
+            }
+            return null;
+          };
+          const node = findNode(state.tree);
+          if (node) { node.expanded = !node.expanded; render(); }
+        };
+      });
+      document.querySelectorAll('[data-bundle-toggle]').forEach(cb => {
+        cb.onchange = () => { const b = getBundles().find(x => x.id === cb.dataset.bundleToggle); if (b) { b.selected = cb.checked; render(); } };
+      });
+      document.querySelectorAll('[data-move-up]').forEach(btn => {
+        btn.onclick = () => {
+          const arr = state.tree[0].children;
+          const i = arr.findIndex(x => x.id === btn.dataset.moveUp);
+          if (i > 0) { [arr[i-1], arr[i]] = [arr[i], arr[i-1]]; render(); }
+        };
+      });
+      document.querySelectorAll('[data-move-down]').forEach(btn => {
+        btn.onclick = () => {
+          const arr = state.tree[0].children;
+          const i = arr.findIndex(x => x.id === btn.dataset.moveDown);
+          if (i < arr.length - 1) { [arr[i+1], arr[i]] = [arr[i], arr[i+1]]; render(); }
+        };
+      });
+      const slider = document.getElementById('budgetSlider');
+      if (slider) slider.oninput = () => { state.budgetGB = Number(slider.value); render(); };
+      const groupToggle = document.getElementById('groupToggle');
+      if (groupToggle) groupToggle.onchange = () => { state.groupedPacking = groupToggle.checked; toast(state.groupedPacking ? tr('tGroupOn') : tr('tGroupOff')); render(); };
+      const btnPack = document.getElementById('btnPack');
+      if (btnPack) btnPack.onclick = startPacking;
+      const btnSimTravel = document.getElementById('btnSimTravel');
+      if (btnSimTravel) btnSimTravel.onclick = () => { state.location = otherSide(); state.activeView = 'apply'; toast(tr('tLoc', state.location)); render(); };
+
+      document.querySelectorAll('[data-cfilter]').forEach(btn => { btn.onclick = () => { state.conflictFilter = btn.dataset.cfilter; render(); }; });
+      document.querySelectorAll('[data-csel]').forEach(btn => { btn.onclick = () => { state.selectedConflictId = btn.dataset.csel; render(); }; });
+      document.querySelectorAll('[data-decide]').forEach(btn => {
+        btn.onclick = () => {
+          const c = state.conflicts.find(x => x.id === state.selectedConflictId);
+          if (!c) return;
+          const isLocalMoveChoice = c.kind === 'PATH_MATCH' && ((btn.dataset.decide === 'ATL' && state.location === 'SEA') || (btn.dataset.decide === 'SEA' && state.location === 'ATL'));
+          c.executedLocal = false;
+          applyConflictDecision(c, btn.dataset.decide, btn.dataset.label, !isLocalMoveChoice);
+        };
+      });
+      document.querySelectorAll('[data-exec-local]').forEach(btn => {
+        btn.onclick = () => { const c = state.conflicts.find(x => x.id === btn.dataset.execLocal); if (c) { c.executedLocal = true; toast(tr('tLocalDone', state.location)); render(); } };
+      });
+      const bSEA = document.getElementById('btnBulkSEA');
+      if (bSEA) bSEA.onclick = () => { state.conflicts.filter(c => !c.resolution && c.kind === 'CONTENT' && matchProfile(c.profile)).forEach(c => { c.resolution = 'SEA'; c.resLabel = tr('btnKeepSEA'); }); toast(tr('tBulk', 'SEA')); render(); };
+      const bATL = document.getElementById('btnBulkATL');
+      if (bATL) bATL.onclick = () => { state.conflicts.filter(c => !c.resolution && c.kind === 'CONTENT' && matchProfile(c.profile)).forEach(c => { c.resolution = 'ATL'; c.resLabel = tr('btnKeepATL'); }); toast(tr('tBulk', 'ATL')); render(); };
+
+      const bs = document.getElementById('btnStartApply');
+      if (bs) bs.onclick = startApply;
+      const bp = document.getElementById('btnPauseApply');
+      if (bp) bp.onclick = pauseApply;
+      const bd = document.getElementById('btnSimDrop');
+      if (bd) bd.onclick = simulateDrop;
+      const br = document.getElementById('btnResumeApply');
+      if (br) br.onclick = startApply;
+      const brs = document.getElementById('btnResetApply');
+      if (brs) brs.onclick = () => resetApply(true);
+      const btj = document.getElementById('btnToggleJournal');
+      if (btj) btj.onclick = () => { state.journalExpanded = !state.journalExpanded; render(); };
+
+      document.querySelectorAll('[data-htab]').forEach(btn => { btn.onclick = () => { state.historyTab = btn.dataset.htab; render(); }; });
+      document.querySelectorAll('[data-restore]').forEach(btn => {
+        btn.onclick = () => { const t = state.trash.find(x => x.id === btn.dataset.restore); if (t) { t.restored = true; toast(tr('tRestored', t.path)); render(); } };
+      });
+      const be = document.getElementById('btnEmptyTrash');
+      if (be) be.onclick = () => { state.confirmEmptyTrash = true; render(); };
+      const bce = document.getElementById('btnCancelEmpty');
+      if (bce) bce.onclick = () => { state.confirmEmptyTrash = false; render(); };
+      const bcf = document.getElementById('btnConfirmEmpty');
+      if (bcf) bcf.onclick = () => { state.trash = state.trash.filter(t => t.restored); state.confirmEmptyTrash = false; toast(tr('tTrashEmptied')); render(); };
+    }
+
+    function startPacking() {
+      if (state.packTimer) clearInterval(state.packTimer);
+      state.packing = true;
+      state.packProgress = 0;
+      render();
+      state.packTimer = setInterval(() => {
+        state.packProgress += 25;
+        if (state.packProgress >= 100) {
+          clearInterval(state.packTimer);
+          state.packTimer = null;
+          state.packing = false;
+          const plan = computePackingPlan();
+          const packed = getBundles().filter(b => { const st = plan.statusMap[b.id]; return st && (st.code === 'PACKED' || st.code === 'ORPHAN'); });
+          state.readyBatch = {
+            batchId: 'b-' + new Date().toISOString().slice(0,10).replace(/-/g,'') + '-02',
+            fromSide: state.location,
+            toSide: otherSide(),
+            folderPath: currentFolder().name,
+            items: packed.map((b, i) => ({
+              id: 'np' + i, op: b.changeType === 'REPLACE' ? 'REPLACE' : b.changeType === 'REMOVE' ? 'REMOVE' : 'CREATE',
+              path: b.path, sizeGB: Number(plan.statusMap[b.id].gb.toFixed(1)),
+              stage: 'STAGED', progressMiB: 0, totalMiB: Math.round(plan.statusMap[b.id].gb * 1024)
+            }))
+          };
+          resetApply(false);
+          toast(tr('tPackDone', packed.length));
+        }
+        render();
+      }, 200);
+    }
+
+    function startApply() {
+      if (state.applyTimer) clearInterval(state.applyTimer);
+      state.applyState = 'running';
+      const cur = state.readyBatch.items[state.applyOpIdx];
+      if (cur && cur.stage === 'INTERRUPTED') cur.stage = 'INTENT';
+      render();
+      state.applyTimer = setInterval(() => {
+        const it = state.readyBatch.items[state.applyOpIdx];
+        if (!it) {
+          clearInterval(state.applyTimer);
+          state.applyState = 'done';
+          state.applyStageIdx = STAGES.length - 1;
+          toast(tr('tApplyDone'));
+          render();
+          return;
+        }
+        if (it.totalMiB > 0 && state.applyStageIdx === 1 && it.progressMiB < it.totalMiB) {
+          const step = state.strictVerify ? 128 : 192;
+          it.progressMiB = Math.min(it.totalMiB, it.progressMiB + step);
+          it.stage = 'INTENT';
+          render();
+          return;
+        }
+        state.applyStageIdx++;
+        if (state.applyStageIdx >= STAGES.length) {
+          it.stage = 'COMMITTED';
+          if (it.totalMiB > 0) it.progressMiB = it.totalMiB;
+          state.applyOpIdx++;
+          state.applyStageIdx = 0;
+        } else {
+          it.stage = STAGES[state.applyStageIdx];
+        }
+        render();
+      }, 260);
+    }
+
+    function pauseApply() {
+      if (state.applyTimer) clearInterval(state.applyTimer);
+      state.applyTimer = null;
+      state.applyState = 'paused';
+      render();
+    }
+
+    function simulateDrop() {
+      if (state.applyTimer) clearInterval(state.applyTimer);
+      state.applyTimer = null;
+      state.applyState = 'interrupted';
+      const it = state.readyBatch.items[state.applyOpIdx];
+      if (it) {
+        it.stage = 'INTERRUPTED';
+        if (it.totalMiB > 0) it.progressMiB = Math.floor((it.progressMiB || 416) / 16) * 16;
+        state.applyStageIdx = 1;
+      }
+      toast(tr('tDrop'));
+      render();
+    }
+
+    function resetApply(doRender = true) {
+      if (state.applyTimer) clearInterval(state.applyTimer);
+      state.applyTimer = null;
+      state.applyState = 'idle';
+      state.applyOpIdx = 0;
+      state.applyStageIdx = 0;
+      state.readyBatch.items.forEach(it => { it.stage = 'STAGED'; it.progressMiB = 0; });
+      if (doRender) render();
+    }
+
+    function render() {
+      renderChrome();
+      const main = document.getElementById('mainContent');
+      switch (state.activeView) {
+        case 'dashboard': main.innerHTML = renderDashboard(); break;
+        case 'prepare': main.innerHTML = renderPrepare(); break;
+        case 'conflicts': main.innerHTML = renderConflicts(); break;
+        case 'apply': main.innerHTML = renderApply(); break;
+        case 'history': main.innerHTML = renderHistory(); break;
+      }
+      bindViewEvents();
+      renderSettings();
+      renderImportModal();
+    }
+
+    document.getElementById('btnToggleSidebar').onclick = () => { state.sidebarOpen = !state.sidebarOpen; render(); };
+    document.getElementById('locSEA').onclick = () => { state.location = 'SEA'; toast(tr('tLoc', 'SEA')); render(); };
+    document.getElementById('locATL').onclick = () => { state.location = 'ATL'; toast(tr('tLoc', 'ATL')); render(); };
+    document.getElementById('profileFilter').onchange = e => { state.profileFilter = e.target.value; render(); };
+    document.getElementById('btnOpenSettings').onclick = () => { state.settingsOpen = true; renderSettings(); };
+    document.getElementById('btnCloseSettings').onclick = () => { state.settingsOpen = false; renderSettings(); };
+    document.getElementById('settingsModal').onclick = e => { if (e.target.id === 'settingsModal') { state.settingsOpen = false; renderSettings(); } };
+    document.getElementById('btnCloseImport').onclick = () => { state.importOpen = false; renderImportModal(); };
+    document.getElementById('importModal').onclick = e => { if (e.target.id === 'importModal') { state.importOpen = false; renderImportModal(); } };
+
+    window.addEventListener('keydown', e => {
+      if ((e.metaKey || e.ctrlKey) && e.key === ',') { e.preventDefault(); state.importOpen = false; renderImportModal(); state.settingsOpen = !state.settingsOpen; renderSettings(); return; }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'i') { e.preventDefault(); state.settingsOpen = false; renderSettings(); state.importTargetSide = otherSide(); state.importOpen = !state.importOpen; renderImportModal(); return; }
+      if (e.key === 'Escape' && state.importOpen) { state.importOpen = false; renderImportModal(); return; }
+      if (e.key === 'Escape' && state.settingsOpen) { state.settingsOpen = false; renderSettings(); return; }
+      if (state.settingsOpen || state.importOpen || state.activeView !== 'conflicts') return;
+      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+
+      const scoped = state.conflicts.filter(c => matchProfile(c.profile));
+      const list = scoped.filter(c => state.conflictFilter === 'PENDING' ? !c.resolution : state.conflictFilter === 'RESOLVED' ? !!c.resolution : true);
+      if (list.length === 0) return;
+
+      const idx = list.findIndex(c => c.id === state.selectedConflictId);
+      if (e.key === 'ArrowDown') { e.preventDefault(); state.selectedConflictId = list[(idx + 1) % list.length].id; render(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); state.selectedConflictId = list[(idx - 1 + list.length) % list.length].id; render(); }
+      else if (['1','2','3','4'].includes(e.key)) {
+        const c = list[idx >= 0 ? idx : 0];
+        if (!c) return;
+        const map = c.kind === 'CONTENT'
+          ? { '1': ['SEA', tr('btnKeepSEA')], '2': ['ATL', tr('btnKeepATL')], '3': ['BOTH', tr('btnKeepBoth')], '4': ['SKIP', tr('btnSkip')] }
+          : c.kind === 'PATH_MATCH'
+            ? { '1': ['SEA', tr('btnPathSEA')], '2': ['ATL', tr('btnPathATL')], '3': ['BOTH', tr('btnKeepBoth')], '4': ['SKIP', tr('btnSkip')] }
+            : c.kind === 'DELETE_EDIT'
+              ? { '1': ['ATL', tr('btnKeepATL')], '2': ['DEL', tr('btnSyncDel')], '3': ['SKIP', tr('btnSkip')] }
+              : { '1': ['MERGE', tr('btnConfirmMerge')], '2': ['SKIP', tr('btnSkip')] };
+        if (map[e.key]) {
+          e.preventDefault();
+          const isLocalMoveChoice = c.kind === 'PATH_MATCH' && ((map[e.key][0] === 'ATL' && state.location === 'SEA') || (map[e.key][0] === 'SEA' && state.location === 'ATL'));
+          c.executedLocal = false;
+          applyConflictDecision(c, map[e.key][0], map[e.key][1], !isLocalMoveChoice);
+        }
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>
