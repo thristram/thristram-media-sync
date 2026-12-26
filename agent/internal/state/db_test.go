@@ -56,3 +56,51 @@ func TestDBPromoteAndStatus(t *testing.T) {
 		t.Fatalf("expected INTERRUPTED latest scan, got %+v err=%v", st2.LatestScan, err)
 	}
 }
+
+func TestOpenReadOnlyPreservesRunningScan(t *testing.T) {
+	dir := t.TempDir()
+	rw, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rw.Close()
+
+	profileID := "22222222-2222-4222-8222-000000000001"
+	if err := rw.StartScanRun("scan-running", profileID, "scan", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	var h [32]byte
+	h[0] = 0xcd
+	if err := rw.UpsertHashCacheBatch(profileID, []CacheEntry{
+		{Path: "ep1.mkv", Size: 1000, MtimeNs: 1, Dev: 1, Inode: 1, Hash: h, VerifiedAt: time.Now().UTC().Format(time.RFC3339)},
+		{Path: "ep2.mkv", Size: 2500, MtimeNs: 2, Dev: 1, Inode: 2, Hash: h, VerifiedAt: time.Now().UTC().Format(time.RFC3339)},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	ro, err := OpenReadOnly(dir)
+	if err != nil {
+		t.Fatalf("OpenReadOnly failed: %v", err)
+	}
+	defer ro.Close()
+
+	st, err := ro.QueryProfileStatus(profileID)
+	if err != nil {
+		t.Fatalf("ro QueryProfileStatus failed: %v", err)
+	}
+	if st.LatestScan == nil || st.LatestScan.Status != "RUNNING" {
+		t.Fatalf("expected RUNNING status preserved, got %+v", st.LatestScan)
+	}
+	if st.CachedCount != 2 || st.CachedBytes != 3500 {
+		t.Fatalf("expected cachedCount=2 cachedBytes=3500, got count=%d bytes=%d", st.CachedCount, st.CachedBytes)
+	}
+
+	if err := ro.MarkStaleRunningInterrupted(); err == nil {
+		t.Fatal("expected write via OpenReadOnly to fail")
+	}
+
+	stAfter, err := rw.QueryProfileStatus(profileID)
+	if err != nil || stAfter.LatestScan == nil || stAfter.LatestScan.Status != "RUNNING" {
+		t.Fatalf("expected RUNNING status unchanged after read-only attempt, got %+v err=%v", stAfter.LatestScan, err)
+	}
+}

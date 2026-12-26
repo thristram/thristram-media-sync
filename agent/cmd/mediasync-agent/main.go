@@ -84,7 +84,7 @@ Exit codes:
   4  I/O or database error`)
 }
 
-func loadConfigAndDB(configPath string) (*config.Config, *state.DB, int) {
+func loadConfigAndDB(configPath string, markStale bool) (*config.Config, *state.DB, int) {
 	cfg, err := config.Load(configPath)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "config error: %v\n", err)
@@ -95,8 +95,24 @@ func loadConfigAndDB(configPath string) (*config.Config, *state.DB, int) {
 		fmt.Fprintf(os.Stderr, "state db error: %v\n", err)
 		return nil, nil, exitIO
 	}
-	if err := db.MarkStaleRunningInterrupted(); err != nil {
-		fmt.Fprintf(os.Stderr, "warning: could not mark stale runs: %v\n", err)
+	if markStale {
+		if err := db.MarkStaleRunningInterrupted(); err != nil {
+			fmt.Fprintf(os.Stderr, "warning: could not mark stale runs: %v\n", err)
+		}
+	}
+	return cfg, db, exitOK
+}
+
+func loadConfigAndReadOnlyDB(configPath string) (*config.Config, *state.DB, int) {
+	cfg, err := config.Load(configPath)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "config error: %v\n", err)
+		return nil, nil, exitConfig
+	}
+	db, err := state.OpenReadOnly(cfg.StateDir)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "state db error: %v\n", err)
+		return nil, nil, exitIO
 	}
 	return cfg, db, exitOK
 }
@@ -121,7 +137,7 @@ func cmdScan(args []string, mode scanner.Mode) int {
 		return exitConfig
 	}
 
-	cfg, db, code := loadConfigAndDB(*configPath)
+	cfg, db, code := loadConfigAndDB(*configPath, true)
 	if code != exitOK {
 		return code
 	}
@@ -154,9 +170,12 @@ func scanAndExportOne(ctx context.Context, db *state.DB, cfg *config.Config, p c
 	start := time.Now()
 	logger.Printf("[%s/%s] starting %s scan on %s", p.Side, p.Name, mode, p.MediaRoot)
 	res, err := scanner.Run(ctx, db, p, scanner.Options{
-		Mode:          mode,
-		Workers:       cfg.Workers,
-		StabilityWait: time.Duration(cfg.StabilityWaitSeconds) * time.Second,
+		Mode:             mode,
+		Workers:          cfg.Workers,
+		StabilityWait:    time.Duration(cfg.StabilityWaitSeconds) * time.Second,
+		ProgressInterval: 30 * time.Second,
+		Logger:           logger,
+		LogPrefix:        fmt.Sprintf("[%s/%s]", p.Side, p.Name),
 	})
 	if err != nil {
 		logger.Printf("[%s/%s] scan error: %v", p.Side, p.Name, err)
@@ -191,7 +210,7 @@ func cmdExport(args []string) int {
 		return exitConfig
 	}
 
-	cfg, db, code := loadConfigAndDB(*configPath)
+	cfg, db, code := loadConfigAndReadOnlyDB(*configPath)
 	if code != exitOK {
 		return code
 	}
@@ -223,7 +242,7 @@ func cmdWatch(args []string) int {
 		return exitConfig
 	}
 
-	cfg, db, code := loadConfigAndDB(*configPath)
+	cfg, db, code := loadConfigAndDB(*configPath, true)
 	if code != exitOK {
 		return code
 	}
@@ -279,7 +298,7 @@ func cmdStatus(args []string) int {
 		return exitConfig
 	}
 
-	cfg, db, code := loadConfigAndDB(*configPath)
+	cfg, db, code := loadConfigAndReadOnlyDB(*configPath)
 	if code != exitOK {
 		return code
 	}
@@ -334,6 +353,10 @@ func cmdStatus(args []string) int {
 		if p.State.LatestScan != nil && (p.State.LastCompleteScan == nil || p.State.LatestScan.ScanID != p.State.LastCompleteScan.ScanID) {
 			fmt.Printf("  LatestScan: %s status=%s issues=%d\n",
 				p.State.LatestScan.ScanID, p.State.LatestScan.Status, p.State.LatestScan.IssueCount)
+		}
+		if p.State.LatestScan != nil && p.State.LatestScan.Status == "RUNNING" {
+			fmt.Printf("  InProgress (cached): %d files (%.2f GB)\n",
+				p.State.CachedCount, float64(p.State.CachedBytes)/1e9)
 		}
 		if p.LatestExport != nil {
 			fmt.Printf("  LatestExport: %s.db.zst (zst=%dB, blake3=%s)\n",

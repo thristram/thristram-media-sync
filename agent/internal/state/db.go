@@ -116,6 +116,8 @@ type ProfileStatus struct {
 	LatestScan       *ScanRun `json:"latestScan,omitempty"`
 	EntryCount       int64    `json:"entryCount"`
 	TotalBytes       int64    `json:"totalBytes"`
+	CachedCount      int64    `json:"cachedCount"`
+	CachedBytes      int64    `json:"cachedBytes"`
 	SMBWarnCount     int64    `json:"smbWarnCount"`
 	SMBWarnSamples   []Issue  `json:"smbWarnSamples,omitempty"`
 	RecentErrors     []Issue  `json:"recentErrors,omitempty"`
@@ -153,6 +155,32 @@ func Open(stateDir string) (*DB, error) {
 	if _, err := sqlDB.Exec(schemaSQL); err != nil {
 		sqlDB.Close()
 		return nil, fmt.Errorf("init schema: %w", err)
+	}
+	return &DB{sql: sqlDB}, nil
+}
+
+// OpenReadOnly opens an existing agent.db in read-only query mode without creating
+// files, running schema DDL, or modifying scan state.
+func OpenReadOnly(stateDir string) (*DB, error) {
+	dbPath := filepath.Join(stateDir, "agent.db")
+	if _, err := os.Stat(dbPath); err != nil {
+		return nil, fmt.Errorf("state db not found at %q: %w", dbPath, err)
+	}
+	sqlDB, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		return nil, fmt.Errorf("open sqlite read-only %q: %w", dbPath, err)
+	}
+	sqlDB.SetMaxOpenConns(1)
+
+	pragmas := []string{
+		"PRAGMA busy_timeout=5000;",
+		"PRAGMA query_only=ON;",
+	}
+	for _, p := range pragmas {
+		if _, err := sqlDB.Exec(p); err != nil {
+			sqlDB.Close()
+			return nil, fmt.Errorf("exec %q: %w", p, err)
+		}
 	}
 	return &DB{sql: sqlDB}, nil
 }
@@ -418,6 +446,12 @@ func (d *DB) QueryProfileStatus(profileID string) (ProfileStatus, error) {
 		`SELECT COUNT(*), COALESCE(SUM(size), 0) FROM current_entries WHERE profile_id = ?`,
 		profileID,
 	).Scan(&st.EntryCount, &st.TotalBytes); err != nil {
+		return st, err
+	}
+	if err := d.sql.QueryRow(
+		`SELECT COUNT(*), COALESCE(SUM(size), 0) FROM hash_cache WHERE profile_id = ?`,
+		profileID,
+	).Scan(&st.CachedCount, &st.CachedBytes); err != nil {
 		return st, err
 	}
 

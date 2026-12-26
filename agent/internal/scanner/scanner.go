@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -29,11 +31,14 @@ const (
 
 // Options controls runtime scanning parameters.
 type Options struct {
-	Mode          Mode
-	Workers       int
-	StabilityWait time.Duration
-	BatchSize     int
-	Now           func() time.Time
+	Mode             Mode
+	Workers          int
+	StabilityWait    time.Duration
+	BatchSize        int
+	ProgressInterval time.Duration
+	Logger           *log.Logger
+	LogPrefix        string
+	Now              func() time.Time
 }
 
 // Result summarizes one completed, partial, or interrupted scan run.
@@ -124,6 +129,7 @@ func Run(ctx context.Context, db *state.DB, profile config.ProfileConfig, opts O
 		hasError       bool
 		reusedCount    int64
 		hashedCount    int64
+		hashedBytes    int64
 		entryCount     int64
 		persistErr     error
 	)
@@ -177,6 +183,7 @@ func Run(ctx context.Context, db *state.DB, profile config.ProfileConfig, opts O
 				VerifiedAt: nowStr,
 			})
 			hashedCount++
+			hashedBytes += id.Size
 		} else {
 			reusedCount++
 		}
@@ -367,21 +374,55 @@ func Run(ctx context.Context, db *state.DB, profile config.ProfileConfig, opts O
 			close(resultsCh)
 		}()
 
-		for out := range resultsCh {
+		hashStart := opts.Now()
+		prefix := opts.LogPrefix
+		if prefix == "" {
+			prefix = fmt.Sprintf("[%s/%s]", profile.Side, profile.Name)
+		}
+		var tickCh <-chan time.Time
+		if opts.Logger != nil && opts.ProgressInterval > 0 {
+			ticker := time.NewTicker(opts.ProgressInterval)
+			defer ticker.Stop()
+			tickCh = ticker.C
+		}
+
+		handleOutcome := func(out hashOutcome) {
 			if out.err != nil {
 				code := "READ_ERROR"
 				if errors.Is(out.err, fs.ErrPermission) {
 					code = "PERMISSION_DENIED"
 				}
 				addIssue(out.relPath, code, "ERROR", out.err.Error())
-				continue
+				return
 			}
 			if out.unstable {
 				addIssue(out.relPath, "UNSTABLE", "ERROR", "file changed while hashing")
-				continue
+				return
 			}
 			addEntry(out.relPath, out.id, out.sum, true)
 		}
+
+		for {
+			select {
+			case out, ok := <-resultsCh:
+				if !ok {
+					goto hashDone
+				}
+				handleOutcome(out)
+			case <-tickCh:
+				mu.Lock()
+				hc, rc, hb := hashedCount, reusedCount, hashedBytes
+				mu.Unlock()
+				elapsed := opts.Now().Sub(hashStart).Seconds()
+				var mbps float64
+				if elapsed > 0 {
+					mbps = float64(hb) / 1e6 / elapsed
+				}
+				opts.Logger.Printf("%s progress: hashed=%d reused=%d read=%.2f GB (%.1f MB/s)",
+					prefix, hc, rc, float64(hb)/1e9, mbps)
+			}
+		}
+	hashDone:
 	}
 
 	// Re-verify root identity before promoting.

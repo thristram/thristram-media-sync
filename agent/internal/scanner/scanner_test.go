@@ -1,10 +1,14 @@
 package scanner
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -247,5 +251,59 @@ func TestInterruptedResumeAndReadOnlyMedia_A06(t *testing.T) {
 	rRes, err := Run(context.Background(), db, profile, Options{Mode: ModeScan, StabilityWait: 0})
 	if err != nil || rRes.Status != "COMPLETE" || rRes.ReusedCount != 32 || rRes.HashedCount != 8 {
 		t.Fatalf("expected resumed scan reused=32 hashed=8, got %+v err=%v", rRes, err)
+	}
+}
+
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (s *syncBuffer) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.buf.Write(p)
+}
+
+func (s *syncBuffer) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.buf.String()
+}
+
+func TestProgressLogging(t *testing.T) {
+	tmp := t.TempDir()
+	media := filepath.Join(tmp, "media")
+	if err := os.MkdirAll(media, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	payload := bytes.Repeat([]byte("a"), 1024*1024)
+	for i := 0; i < 60; i++ {
+		if err := os.WriteFile(filepath.Join(media, fmt.Sprintf("p_%02d.bin", i)), payload, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	db, err := state.Open(filepath.Join(tmp, "state"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	var out syncBuffer
+	logger := log.New(&out, "", 0)
+	res, err := Run(context.Background(), db, testProfile(media), Options{
+		Mode:             ModeScan,
+		Workers:          1,
+		StabilityWait:    0,
+		ProgressInterval: 1 * time.Millisecond,
+		Logger:           logger,
+		LogPrefix:        "[SEA/Anime]",
+	})
+	if err != nil || res.Status != "COMPLETE" || res.HashedCount != 60 {
+		t.Fatalf("unexpected scan result: %+v err=%v", res, err)
+	}
+	if !strings.Contains(out.String(), "[SEA/Anime] progress:") {
+		t.Fatalf("expected progress log line, got %q", out.String())
 	}
 }
